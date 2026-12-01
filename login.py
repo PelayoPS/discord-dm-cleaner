@@ -57,7 +57,8 @@ async def fetch_user_info(session, token):
                     avatar_data = await avatar_resp.read()
         except (aiohttp.ClientError, asyncio.TimeoutError):
             pass
-        return {"username": data.get("global_name") or data.get("username", "?"),
+        return {"id": data["id"],
+                "username": data.get("global_name") or data.get("username", "?"),
                 "avatar": avatar_data, "token": token}
     except (aiohttp.ClientError, asyncio.TimeoutError, ValueError, KeyError):
         return None
@@ -81,7 +82,14 @@ class TokenLoaderThread(QThread):
             return []
         async with aiohttp.ClientSession(timeout=HTTP_TIMEOUT) as session:
             users = await asyncio.gather(*(fetch_user_info(session, t) for t in tokens))
-        return [u for u in users if u]
+        # Una fila por cuenta: una misma cuenta puede tener varios tokens válidos
+        # (sesiones distintas, Canary/PTB, token rotado que aún no ha caducado).
+        # Nos quedamos con el primer token válido de cada cuenta.
+        unique = {}
+        for u in users:
+            if u and u["id"] not in unique:
+                unique[u["id"]] = u
+        return list(unique.values())
 
 
 class LoginWindow(QWidget):

@@ -449,41 +449,6 @@ class DiscordWorker(QThread):
             self._user_id = (await resp.json())["id"]
             return self._user_id
 
-    async def _fetch_page(self, session, channel_id, before):
-        url = f"https://discord.com/api/v9/channels/{channel_id}/messages?limit=100"
-        if before:
-            url += f"&before={before}"
-        headers = {"Authorization": await self.get_token()}
-        for attempt in range(8):
-            if not self._is_running:
-                return None
-            await self._wait_global()
-            try:
-                async with session.get(url, headers=headers) as resp:
-                    if resp.status == 200:
-                        return await resp.json()
-                    if resp.status == 429:
-                        try:
-                            data = await resp.json()
-                        except Exception:
-                            data = {}
-                        retry_after = float(data.get("retry_after") or 1)
-                        if data.get("global"):
-                            self._global_pause_until = asyncio.get_running_loop().time() + retry_after + 0.1
-                        self._log(f"Límite de Discord al leer mensajes: esperando {retry_after:.1f}s...")
-                        await self._sleep_interruptible(retry_after + 0.1)
-                        continue
-                    if resp.status >= 500:
-                        self._log(f"Error de Discord HTTP {resp.status} al leer, reintentando...")
-                        await self._sleep_interruptible(1 + attempt)
-                        continue
-                    self._log(f"No se pudieron obtener los mensajes: HTTP {resp.status}")
-                    return None
-            except (aiohttp.ClientError, asyncio.TimeoutError) as e:
-                self._log(f"Error de red al leer mensajes, reintentando: {e}")
-                await self._sleep_interruptible(1 + attempt)
-        return None
-
     async def _count_my_messages(self, session, channel_id, user_id):
         """Preguntar a la búsqueda de Discord cuántos mensajes escribió el usuario en este canal.
         Devuelve un número, o None si Discord no lo facilita."""
@@ -550,35 +515,39 @@ class DiscordWorker(QThread):
             self.progress_update.emit(self._processed, max(self._grand_total, self._processed))
 
     async def _clean_channel(self, session, channel_id, user_id, label=""):
-        """Borrar todos los mensajes del usuario en un canal. Devuelve cuántos se borraron."""
+        """Borrar los mensajes del usuario en un DM/canal. Usa la búsqueda por
+        autor de Discord, igual que en servidores: va directo a TUS mensajes en
+        vez de paginar todo el historial (clave en chats enormes donde los tuyos
+        están al fondo o son pocos). Devuelve cuántos se borraron."""
         deleted = 0
-        before = None
+        max_id = None
+        seen = set()
         pace = {"delay": self.START_DELAY, "extra_wait": 0.0}
         loop = asyncio.get_running_loop()
         prefix = f"[{label}] " if label else ""
-        scanned = 0
         # Contador propio de este canal: en "Borrar todo" varios canales van en
         # paralelo y comparten self._processed, así que restar el compartido daría
         # un valor contaminado por los demás canales.
         handled = 0
         expected = self._channel_totals.get(channel_id)
 
-        self._log(f"{prefix}Leyendo mensajes...")
+        self._log(f"{prefix}Buscando tus mensajes...")
         while self._is_running:
-            messages = await self._fetch_page(session, channel_id, before)
-            if not messages:
-                if messages is not None:
-                    self._log(f"{prefix}No hay más mensajes. Revisados {scanned}, borrados {deleted}.")
+            result = await self._search_channel(session, channel_id, user_id, max_id)
+            if result is None:
                 break
-            before = messages[-1]["id"]
-            scanned += len(messages)
+            _, msgs = result
+            msgs = [m for m in msgs if m["id"] not in seen]
+            if not msgs:
+                self._log(f"{prefix}No quedan más mensajes. Borrados {deleted}.")
+                break
+            seen.update(m["id"] for m in msgs)
+            # Siguiente página: todo lo anterior al mensaje más antiguo de esta página
+            max_id = min(msgs, key=lambda m: int(m["id"]))["id"]
 
-            own = [m for m in messages if m["author"]["id"] == user_id]
-            mine = [m for m in own if self._is_deletable(m)]
-            total = len(mine)
-            self._log(f"{prefix}Revisados {scanned} mensajes - {total} tuyos en este bloque para borrar")
-            # Tus mensajes que no se pueden borrar (llamadas, sistema...) también cuentan en el total
-            skipped = len(own) - total
+            mine = [m for m in msgs if self._is_deletable(m)]
+            # Los no borrables (llamadas, sistema...) también cuentan en el total
+            skipped = len(msgs) - len(mine)
             self._processed += skipped
             handled += skipped
             self._emit_progress()
@@ -788,13 +757,12 @@ class DiscordWorker(QThread):
             hits.append(hit or group[0])
         return hits
 
-    async def _search_guild(self, session, guild_id, user_id, max_id=None):
-        """Una página (25) de los mensajes del usuario en un servidor, del más nuevo al más viejo.
+    async def _search_messages(self, session, base_url, max_id, place):
+        """Una página (25) de resultados de la búsqueda por autor, del más nuevo
+        al más viejo. `base_url` ya trae los filtros (?author_id=...); `place` es
+        el texto para los avisos de indexado.
         Devuelve (total_resultados, mensajes) o None si falla."""
-        url = (f"https://discord.com/api/v9/guilds/{guild_id}/messages/search"
-               f"?author_id={user_id}&include_nsfw=true")
-        if max_id:
-            url += f"&max_id={max_id}"
+        url = base_url + (f"&max_id={max_id}" if max_id else "")
         headers = {"Authorization": await self.get_token()}
         for attempt in range(10):
             if not self._is_running:
@@ -814,7 +782,7 @@ class DiscordWorker(QThread):
                         if resp.status == 429 and data.get("global"):
                             self._global_pause_until = asyncio.get_running_loop().time() + retry_after + 0.1
                         if resp.status == 202:
-                            self._log(f"Discord está indexando este servidor, esperando {retry_after:.0f}s...")
+                            self._log(f"Discord está indexando {place}, esperando {retry_after:.0f}s...")
                         else:
                             self._log(f"Límite de búsqueda: esperando {retry_after:.1f}s...")
                         await self._sleep_interruptible(retry_after + 0.1)
@@ -822,12 +790,24 @@ class DiscordWorker(QThread):
                     if resp.status >= 500:
                         await self._sleep_interruptible(1 + attempt)
                         continue
-                    self._log(f"No se pudo buscar en el servidor: HTTP {resp.status}")
+                    self._log(f"No se pudo buscar: HTTP {resp.status}")
                     return None
             except (aiohttp.ClientError, asyncio.TimeoutError) as e:
                 self._log(f"Error de red al buscar, reintentando: {e}")
                 await self._sleep_interruptible(1 + attempt)
         return None
+
+    async def _search_guild(self, session, guild_id, user_id, max_id=None):
+        """Página de mensajes del usuario en un servidor (todos sus canales e hilos)."""
+        base = (f"https://discord.com/api/v9/guilds/{guild_id}/messages/search"
+                f"?author_id={user_id}&include_nsfw=true")
+        return await self._search_messages(session, base, max_id, "este servidor")
+
+    async def _search_channel(self, session, channel_id, user_id, max_id=None):
+        """Página de mensajes del usuario en un DM/canal concreto."""
+        base = (f"https://discord.com/api/v9/channels/{channel_id}/messages/search"
+                f"?author_id={user_id}")
+        return await self._search_messages(session, base, max_id, "este chat")
 
     async def _clean_guild(self, session, guild_id, user_id, label=""):
         """Borrar todos los mensajes del usuario en un servidor. Devuelve cuántos se borraron."""

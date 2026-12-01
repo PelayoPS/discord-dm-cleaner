@@ -2,11 +2,12 @@ import asyncio
 
 import aiohttp
 from PyQt6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton,
-                             QListWidget, QListWidgetItem, QMessageBox, QFrame, QLayout)
+                             QListWidget, QListWidgetItem, QFrame, QLayout)
 from PyQt6.QtCore import Qt, QThread, pyqtSignal
 from PyQt6.QtGui import QPixmap, QImage
 
-from app_core import DiscordMessageManager, get_discord_token, glass_titlebar_button, HTTP_TIMEOUT
+from app_core import (DiscordMessageManager, get_discord_token, glass_titlebar_button,
+                      HTTP_TIMEOUT, show_info_dialog)
 
 TOKEN_ROLE = Qt.ItemDataRole.UserRole
 
@@ -277,7 +278,7 @@ class LoginWindow(QWidget):
     def login(self):
         token = self.token_input.text().strip().strip('"').strip("'")
         if not token:
-            QMessageBox.warning(self, "Error", "Introduce un token o elige uno de la lista.")
+            show_info_dialog(self, "Error", "Introduce un token o elige uno de la lista.")
             return
         # Abrir la ventana principal con exactamente este token
         self.main_window = DiscordMessageManager(token)

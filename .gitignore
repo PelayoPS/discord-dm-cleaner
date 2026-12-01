@@ -1,0 +1,22 @@
+# Entornos virtuales
+.venv/
+venv/
+env/
+
+# Caché de Python
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Empaquetado / build (PyInstaller)
+build/
+dist/
+*.spec
+*.egg-info/
+
+# IDE / sistema operativo
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db

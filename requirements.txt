@@ -1,0 +1,5 @@
+PyQt6
+pycryptodome
+aiohttp
+pywin32
+pyinstaller

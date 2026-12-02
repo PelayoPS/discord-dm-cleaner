@@ -1,6 +1,6 @@
 # Discord Evil
 
-Herramienta de escritorio para **borrar tus propios mensajes de Discord**, tanto de mensajes directos (DMs) como de servidores, con interfaz de estilo *Frutiger Evil* (cristal oscuro y verde neón) hecha en PyQt6.
+Herramienta de escritorio para **borrar tus propios mensajes de Discord**, tanto de mensajes directos (DMs) como de servidores, con interfaz HTML/CSS (varios skins: Frutiger Aero, Frutiger Evil, Glassmorphism, Windows 95) sobre un backend Python, unidos con pywebview.
 
 ![Versión](https://img.shields.io/badge/Versión-1.0-39ff14) ![Python](https://img.shields.io/badge/Python-3.8+-green) ![Plataforma](https://img.shields.io/badge/SO-Windows-0a7d55) ![Licencia](https://img.shields.io/badge/Licencia-MIT-yellow)
 
@@ -34,7 +34,7 @@ Herramienta de escritorio para **borrar tus propios mensajes de Discord**, tanto
 - 📝 **Registro en vivo** — ves cada mensaje borrado y los avisos de Discord.
 - 🔍 **Búsqueda** — encuentra rápido un DM o servidor en la lista.
 - 🔐 **Detección del token** — detecta tu token de Discord automáticamente, o lo introduces a mano.
-- 🟢 **Estilo Frutiger Evil** — cristal oscuro, verde tóxico de neón y barra de título propia.
+- 🟢 **Skins** — Frutiger Aero (noche/día), Frutiger Evil, Glassmorphism y Windows 95, con barra de título propia. La app recuerda el último elegido.
 
 ---
 
@@ -48,7 +48,7 @@ Herramienta de escritorio para **borrar tus propios mensajes de Discord**, tanto
 - **Cómo se descifra:** Discord guarda el token cifrado. Se descifra en tu máquina en dos pasos, sin salir del equipo:
   1. La clave maestra se desprotege con **DPAPI de Windows** (`win32crypt.CryptUnprotectData`), que solo funciona bajo tu propia sesión de usuario de Windows.
   2. Con esa clave se descifra el token con **AES-GCM** (`pycryptodome`).
-- **Dónde vive:** únicamente **en memoria** mientras la app está abierta. **No se escribe a disco en ningún momento** — no hay fichero de configuración, base de datos, `QSettings`, `keyring` ni logs con el token.
+- **Dónde vive:** únicamente **en memoria** mientras la app está abierta. **No se escribe a disco en ningún momento** — no hay base de datos, `keyring` ni logs con el token. El único fichero que escribe la app es `%APPDATA%\DiscordEvil\settings.json`, y solo guarda el skin elegido.
 - **A dónde se envía:** solo a Discord, en la cabecera `Authorization` de las peticiones **HTTPS** a `discord.com`. A ningún otro sitio.
 - **Al cerrar:** desaparece con el proceso; no queda rastro.
 
@@ -58,7 +58,7 @@ Estos son los **únicos** destinos de red que existen en todo el código:
 
 ```
 discord.com/api/v9/...        → API oficial de Discord (listas, búsqueda y borrado)
-cdn.discordapp.com/...        → avatares e iconos
+cdn.discordapp.com/...        → avatares e iconos (los carga directamente la interfaz)
 ```
 
 No hay **ningún** servidor de terceros, ni telemetría, ni analítica, ni "phone home".
@@ -67,14 +67,14 @@ No hay **ningún** servidor de terceros, ni telemetría, ni analítica, ni "phon
 
 No hace falta confiar a ciegas. Puedes comprobar todo esto:
 
-1. **Lee el código.** Es Python plano, sin ofuscar, repartido en módulos claros: `main.pyw` (arranque), `login.py` (ventana de login), `main_window.py` (ventana principal), `core.py` (red y borrado), `widgets.py` (componentes de UI) y `style.py` (estilo).
+1. **Lee el código.** Es Python plano, sin ofuscar, repartido en módulos claros: `main.pyw` (arranque), `bridge.py` (puente entre la interfaz y Python), `core.py` (red y borrado), `settings.py` (skin elegido) y la carpeta `ui/` (HTML, CSS y JavaScript de la interfaz).
 2. **Comprueba los destinos de red** (debe salir solo `discord.com` y `cdn.discordapp.com`):
    ```powershell
-   Select-String -Path *.py,*.pyw -Pattern "https?://" | ForEach-Object { $_.Matches.Value } | Sort-Object -Unique
+   Select-String -Path *.py,*.pyw,ui\* -Pattern "https?://" | ForEach-Object { $_.Matches.Value } | Sort-Object -Unique
    ```
-3. **Comprueba que no persiste nada** (las únicas `open()` son de lectura; no hay escritura de token):
+3. **Comprueba que no persiste nada** (la única escritura es la del skin en `settings.py`; no hay escritura de token):
    ```powershell
-   Select-String -Path *.py,*.pyw -Pattern "open\(|QSettings|keyring|json.dump|pickle"
+   Select-String -Path *.py,*.pyw -Pattern "open\(|keyring|json.dump|pickle"
    ```
 4. **Míralo en vivo.** Abre la app con un monitor de red (Wireshark, Fiddler o el Monitor de recursos de Windows) y verás que solo habla con `discord.com` y `cdn.discordapp.com`.
 5. **Constrúyelo tú.** Genera el `.exe` desde el código (ver abajo) en vez de usar un binario de terceros.
@@ -116,7 +116,7 @@ Dependencias (todas públicas en PyPI):
 
 | Paquete        | Para qué                          |
 |----------------|-----------------------------------|
-| `PyQt6`        | Interfaz gráfica                  |
+| `pywebview`    | Ventana con la interfaz HTML/CSS  |
 | `aiohttp`      | Peticiones HTTPS a Discord        |
 | `pycryptodome` | Descifrado AES del token          |
 | `pywin32`      | DPAPI de Windows (clave del token)|
@@ -156,7 +156,7 @@ La ventana no tiene marco de Windows: **arrastra desde la barra de título** par
 ## 🛠️ Crear un ejecutable (.exe)
 
 ```bash
-pyinstaller --onefile --windowed --add-data="images;images" --name="Discord Evil" main.pyw
+pyinstaller --onefile --windowed --add-data="ui;ui" --name="Discord Evil" main.pyw
 ```
 
 El resultado queda en `dist/Discord Evil.exe`.
@@ -205,9 +205,10 @@ dentro de `core.py`:
   pip install pycryptodome
   ```
 
-### PyQt6 no instala o la ventana no aparece
+### pywebview no instala o la ventana no aparece
 - Actualiza pip: `python -m pip install --upgrade pip`.
-- Reinstala: `pip install --force-reinstall PyQt6`.
+- Reinstala: `pip install --force-reinstall pywebview`.
+- La interfaz usa **Microsoft Edge WebView2**, que ya viene con Windows 10/11. Si falta, instala el *WebView2 Runtime* de Microsoft.
 - Comprueba la versión de Python: `python --version` (debe ser 3.8+).
 
 ### Muchos mensajes de "límite de Discord" / va lento

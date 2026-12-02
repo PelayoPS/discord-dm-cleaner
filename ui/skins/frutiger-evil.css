@@ -1,0 +1,112 @@
+/* Frutiger Evil: el lado oscuro de Frutiger Aero. El mismo cristal glossy,
+   pero hundido en agua turbia: verde radiactivo, niebla tóxica, burbujas que
+   se deforman, rojo sangre para lo peligroso y un monitor CRT con scanlines. */
+@layer skin {
+  [data-skin="frutiger-evil"] {
+    color-scheme: dark;
+    --text: #cdf7dc;
+    --text-muted: #6fa184;
+    --accent: #39ff14;
+    --danger: #ff2a2a;
+    --window-bg: #020a05;
+
+    --aero-sky:
+      radial-gradient(90% 60% at 50% 125%, rgb(30 120 30 / .55), transparent 70%),
+      radial-gradient(50% 40% at 12% 8%, rgb(57 255 20 / .09), transparent 70%),
+      radial-gradient(40% 35% at 92% 30%, rgb(140 0 0 / .12), transparent 70%),
+      linear-gradient(#020a05, #000);
+    --aero-frame: rgb(57 255 20 / .35);
+    --aero-edge: rgb(40 160 70 / .5);
+    --aero-glow: rgb(57 255 20 / .45);
+    --aero-shadow: rgb(0 0 0 / .7);
+    --aero-titlebar: linear-gradient(rgb(20 70 40 / .55), rgb(2 14 6 / .7));
+    --aero-title-text: #b6ff9e;
+    --aero-title-halo: rgb(57 255 20 / .8);
+    --aero-title-ink: #021a06;
+    --aero-heading: #39ff14;
+    --aero-caption: linear-gradient(rgb(30 80 50 / .7), rgb(4 20 10 / .85));
+    --aero-caption-hover: linear-gradient(rgb(50 140 70 / .85), rgb(8 50 20 / .9));
+    --aero-caption-edge: rgb(0 0 0 / .8);
+    --aero-caption-ink: #a8ffb8;
+
+    --aero-btn-top: #2a6e45;
+    --aero-btn-hover-top: #3a9c5c;
+    --aero-btn-bottom: #03120a;
+    --aero-btn-edge: #0b3d1f;
+    --aero-btn-text: #d9ffe6;
+    --aero-btn-text-shadow: 0 0 6px rgb(57 255 20 / .5);
+    --aero-danger-top: #7a1010;
+    --aero-danger-hover-top: #a81818;
+    --aero-danger-bottom: #160202;
+    --aero-danger-edge: #3d0505;
+    --aero-danger-glow: rgb(255 30 30 / .6);
+
+    --aero-field: rgb(0 8 3 / .7);
+    --aero-option-bg: #04120a;
+    --aero-panel: rgb(6 26 14 / .45);
+    --aero-panel-edge: rgb(57 255 20 / .22);
+    --aero-list: rgb(0 6 2 / .6);
+    --aero-item-hover: rgb(57 255 20 / .07);
+    --aero-item-hover-edge: rgb(57 255 20 / .2);
+    --aero-item-selected: linear-gradient(rgb(11 211 120 / .35), rgb(20 120 40 / .35));
+    --aero-item-selected-edge: #39ff14;
+    --aero-progress-track: rgb(0 5 2 / .85);
+    --aero-progress-top: #b4ff8c;
+    --aero-progress-bottom: #13a10e;
+    --aero-progress-text: #eaffea;
+    --aero-dialog: rgb(4 20 10 / .78);
+    --aero-backdrop: rgb(0 0 0 / .6);
+    --aero-bubble-rim: rgb(57 255 20 / .55);
+    --aero-bubble-core: rgb(20 120 30 / .3);
+
+    /* Título de neón que parpadea de vez en cuando */
+    & .app-title { animation: evil-flicker 7s steps(1) infinite; }
+
+    /* Rayas de peligro moviéndose dentro de la barra de progreso */
+    & .progress-fill {
+      background:
+        repeating-linear-gradient(-45deg, rgb(0 0 0 / .22) 0 8px, transparent 8px 16px),
+        var(--gloss), linear-gradient(var(--aero-progress-top), var(--aero-progress-bottom));
+      background-size: 22.6px 22.6px, auto, auto;
+      animation: evil-stripes 900ms linear infinite;
+      filter: drop-shadow(0 0 6px rgb(57 255 20 / .7));
+    }
+
+    /* Burbujas tóxicas que se deforman al subir */
+    & .scene > i {
+      animation: aero-rise var(--t) linear var(--d) infinite, evil-wobble 3.5s ease-in-out infinite alternate;
+      box-shadow: 0 0 14px rgb(57 255 20 / .35);
+    }
+
+    /* Niebla tóxica que respira en el fondo */
+    & .scene::before {
+      content: ""; position: absolute; inset: 40% -20% -30%;
+      background: radial-gradient(50% 50% at 30% 60%, rgb(57 255 20 / .16), transparent 70%),
+                  radial-gradient(45% 45% at 75% 55%, rgb(11 211 120 / .12), transparent 70%);
+      filter: blur(30px);
+      animation: evil-breathe 9s ease-in-out infinite alternate;
+    }
+
+    /* Pantalla CRT: scanlines y viñeta por encima de todo (sin bloquear clics) */
+    &::after {
+      content: ""; position: fixed; inset: 0; z-index: 5; pointer-events: none;
+      background:
+        repeating-linear-gradient(transparent 0 2px, rgb(0 0 0 / .18) 2px 3px),
+        radial-gradient(ellipse at center, transparent 60%, rgb(0 0 0 / .55) 100%);
+    }
+  }
+
+  @keyframes evil-flicker {
+    0%, 92%, 96% { opacity: 1; }
+    93%, 97% { opacity: .35; }
+  }
+  @keyframes evil-stripes { to { background-position: 22.6px 0, 0 0, 0 0; } }
+  @keyframes evil-wobble {
+    from { border-radius: 50% 46% 52% 48% / 48% 52% 46% 50%; }
+    to   { border-radius: 44% 54% 46% 56% / 55% 45% 54% 46%; }
+  }
+  @keyframes evil-breathe {
+    from { opacity: .6; scale: 1; }
+    to   { opacity: 1; scale: 1.12; }
+  }
+}

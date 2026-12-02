@@ -1,6 +1,14 @@
-"""Lógica de red y borrado: el hilo de trabajo DiscordWorker y la búsqueda de
-tokens de las instalaciones de Discord. Sin dependencias de la interfaz salvo
-las clases de imagen de Qt que se usan para componer avatares.
+"""Lógica de red y borrado: el motor DiscordWorker y la búsqueda de tokens de
+las instalaciones de Discord. No depende de ninguna interfaz: informa de lo que
+pasa llamando a `emit(kind, **datos)`, y quien lo usa decide cómo mostrarlo.
+
+Eventos que emite el worker:
+- "list_loading" {mode}          empieza a cargarse la lista de DMs/servidores
+- "list_ready"   {mode, items}   lista cargada (ver `_list_item`)
+- "log"          {text}          línea para el registro
+- "progress"     {current, total}
+- "error"        {message}
+- "finished"     {}              la tarea terminó (siempre, incluso tras un error)
 """
 
 import asyncio
@@ -8,38 +16,88 @@ import base64
 import json
 import os
 import re
+import threading
+import traceback
 
 import aiohttp
 import win32crypt
 from Crypto.Cipher import AES
-from PyQt6.QtCore import QThread, pyqtSignal, Qt, QByteArray, QBuffer, QIODevice, QRectF
-from PyQt6.QtGui import QColor, QImage, QPainter, QPainterPath
 
 # Tiempo máximo de cualquier petición: sin esto una conexión colgada bloquea el hilo para siempre
 HTTP_TIMEOUT = aiohttp.ClientTimeout(total=30)
+
+API = "https://discord.com/api/v9"
+CDN = "https://cdn.discordapp.com"
 
 # Tipos de mensaje que el autor puede borrar: normal, respuesta y resultado de encuesta.
 # El resto (llamadas, "se unió", fijados...) son mensajes de sistema.
 DELETABLE_MESSAGE_TYPES = {0, 19, 46}
 
+# Tipos de canal de Discord relevantes para la app.
+GUILD_TEXT_CHANNEL = 0   # canal de texto de un servidor (o privado con destinatarios)
+DM_CHANNEL = 1           # mensaje directo con una sola persona
+GROUP_CHANNEL = 3        # grupo de varios destinatarios
 
-class DiscordWorker(QThread):
-    dm_list_ready = pyqtSignal(list)
-    message_deleted = pyqtSignal(str)
-    progress_update = pyqtSignal(int, int)
-    error_occurred = pyqtSignal(str)
-    dm_loading_progress = pyqtSignal(int, int)
-    finished_deletion = pyqtSignal()
+MAX_GROUP_AVATARS = 4    # avatares que se combinan en el icono de un grupo sin icono
+
+
+# ----------------------------------------------------------------------
+# URLs de avatares (la interfaz las carga directamente del CDN de Discord)
+# ----------------------------------------------------------------------
+def default_avatar_url(user_id, discriminator=None):
+    """Avatar por defecto de Discord para un usuario."""
+    try:
+        if discriminator and str(discriminator) != "0":
+            index = int(discriminator) % 5
+        else:
+            index = (int(user_id) >> 22) % 6
+    except (ValueError, TypeError):
+        index = 0
+    return f"{CDN}/embed/avatars/{index}.png"
+
+
+def user_avatar(user_id, avatar_hash, discriminator=None):
+    """{src, fallback} del avatar de un usuario; `fallback` es el avatar por
+    defecto, que la interfaz usa si el personalizado no carga."""
+    fallback = default_avatar_url(user_id, discriminator)
+    if not avatar_hash:
+        return {"src": fallback, "fallback": None}
+    return {"src": f"{CDN}/avatars/{user_id}/{avatar_hash}.png?size=64", "fallback": fallback}
+
+
+def group_icon(channel_id, icon_hash):
+    return {"src": f"{CDN}/channel-icons/{channel_id}/{icon_hash}.png?size=64", "fallback": None}
+
+
+def guild_icon(guild_id, icon_hash):
+    return {"src": f"{CDN}/icons/{guild_id}/{icon_hash}.png?size=64", "fallback": None}
+
+
+def _list_item(item_id, name, avatars, sort_key=0):
+    """Elemento de la lista de DMs/servidores tal y como lo recibe la interfaz.
+    `avatars` tiene 0..4 imágenes: varias se combinan en un icono de grupo."""
+    return {"id": item_id, "name": name, "avatars": avatars, "sort_key": sort_key}
+
+
+def _snowflake(value):
+    """ID de Discord como entero (0 si falta o no es válido); sirve para ordenar."""
+    try:
+        return int(value) if value else 0
+    except (ValueError, TypeError):
+        return 0
+
+
+class DiscordWorker:
+    """Ejecuta una tarea (cargar lista o borrar) en un hilo propio con su bucle
+    asyncio. Solo hay una tarea a la vez; `stop()` la detiene cooperativamente."""
 
     PARALLEL_DMS = 3          # DMs procesados a la vez en "Borrar todo"
-    MAX_LOG_LINES = 500       # limitar el registro para que la interfaz siga ágil
 
-    def __init__(self, parent=None):
-        super().__init__(parent)
-        self.selected_channel = None
+    def __init__(self, emit):
+        self._emit = emit
+        self._thread = None
         self.delete_all = False
         self._is_running = True
-        self._session = None
         self.token = None
         self.total_deleted = 0
         self.total_dm_count = 0
@@ -49,297 +107,123 @@ class DiscordWorker(QThread):
         self._channel_totals = {}
         self._user_id = None
         self._global_pause_until = 0.0
-        self.mode = "dms"           # "dms" or "servers"
-        self.selected_name = None
-        self.selected_channels = None   # lista de {"id","name"} para borrar varios a la vez
+        self.mode = "dms"           # "dms" o "servers"
+        self.selected_channels = None   # lista de {"id","name"} donde borrar
 
     def set_token(self, token):
         self.token = token
         self._user_id = None        # el ID guardado era de la cuenta anterior
 
-    def configure(self, mode, channel_id=None, delete_all=False, name=None, channels=None):
-        """Preparar la siguiente tarea antes de llamar a start().
-        channels: lista de {"id","name"} cuando se han seleccionado varios DMs/servidores."""
+    def is_busy(self):
+        return self._thread is not None and self._thread.is_alive()
+
+    def start(self, mode, channels=None, delete_all=False):
+        """Lanzar una tarea en `mode` ("dms" o "servers"): borrar en `channels`
+        (lista de {"id","name"}), borrar en todos (`delete_all`) o, sin nada de
+        eso, cargar la lista. Devuelve False si ya hay otra tarea en marcha."""
+        if self.is_busy():
+            return False
         self.mode = mode
-        self.selected_channel = channel_id
         self.delete_all = delete_all
-        self.selected_name = name
         self.selected_channels = channels
         self._is_running = True
+        self._thread = threading.Thread(target=self._run, daemon=True)
+        self._thread.start()
+        return True
 
     def stop(self):
         self._is_running = False
 
-    def run(self):
+    def _run(self):
         try:
             asyncio.run(self.main())
         except Exception as e:
-            # Cualquier fallo inesperado se muestra en vez de matar el hilo en silencio
-            self.error_occurred.emit(f"Error inesperado: {e}")
+            # Cualquier fallo inesperado se muestra en vez de matar el hilo en silencio.
+            # La traza completa va a stderr para depurar; al usuario, solo el resumen.
+            traceback.print_exc()
+            self._error(f"Error inesperado: {e}")
+        finally:
+            self._emit("finished")
 
     async def get_token(self):
         return self.token
 
     def _log(self, text):
-        self.message_deleted.emit(text)
+        self._emit("log", text=text)
+
+    def _error(self, message):
+        self._emit("error", message=message)
+
+    def _progress(self, current, total):
+        self._emit("progress", current=current, total=total)
+
+    def _list_ready(self, items):
+        self._emit("list_ready", mode=self.mode, items=items)
 
     # ------------------------------------------------------------------
-    # Avatares
-    # ------------------------------------------------------------------
-    async def get_composite_avatar(self, recipients):
-        if not recipients or not self._session:
-            return None
-
-        try:
-            # Usar como máximo 4 destinatarios
-            target_recipients = recipients[:4]
-            avatars = []
-
-            for recipient in target_recipients:
-                if not isinstance(recipient, dict):
-                    continue
-                user_id = recipient.get('id')
-                avatar_id = recipient.get('avatar')
-                discriminator = recipient.get('discriminator')
-
-                # Descargar el avatar
-                avatar_data = await self.get_avatar(user_id, avatar_id, discriminator)
-                if avatar_data:
-                    img = QImage()
-                    img.loadFromData(avatar_data)
-                    # Escalar a un tamaño estándar (64x64)
-                    if not img.isNull():
-                        avatars.append(img.scaled(64, 64, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
-
-            if not avatars:
-                # Si no hay avatares, usar el avatar azul por defecto
-                # Así evitamos devolver None y mostrar un cuadro vacío
-                default_data = await self.get_avatar("0", None, "0")  # Forzar el avatar por defecto
-                if default_data:
-                    return default_data
-                return None
-
-            # Crear la imagen compuesta (lienzo de 128x128)
-            size = 128
-            final_image = QImage(size, size, QImage.Format.Format_ARGB32)
-            final_image.fill(Qt.GlobalColor.transparent)
-
-            painter = QPainter(final_image)
-            try:
-                painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-
-                count = len(avatars)
-
-                if count == 1:
-                    # Normalmente no pasa en grupos, pero se contempla
-                    painter.drawImage(QRectF(0, 0, size, size), avatars[0])
-                elif count == 2:
-                    # Estilo Discord: dos círculos superpuestos
-                    # Avatar 1: arriba a la izquierda (fondo)
-                    rect1 = QRectF(0, 0, size*0.66, size*0.66)
-                    path1 = QPainterPath()
-                    path1.addEllipse(rect1)
-
-                    painter.save()
-                    painter.setClipPath(path1)
-                    painter.drawImage(rect1, avatars[0])
-                    painter.restore()
-
-                    # Avatar 2: abajo a la derecha (primer plano)
-                    rect2 = QRectF(size*0.34, size*0.34, size*0.66, size*0.66)
-
-                    # Dibujar el borde (recorte)
-                    border_radius = (size * 0.66) / 2 + (size * 0.05)
-                    path_border = QPainterPath()
-                    path_border.addEllipse(rect2.center(), border_radius, border_radius)
-
-                    painter.save()
-                    painter.setClipPath(path_border)
-                    painter.setBrush(QColor("#2C2F33"))  # Discord Dark BG
-                    painter.setPen(Qt.PenStyle.NoPen)
-                    painter.drawRect(QRectF(0, 0, size, size))
-                    painter.restore()
-
-                    # Dibujar el avatar 2
-                    path2 = QPainterPath()
-                    path2.addEllipse(rect2)
-
-                    painter.save()
-                    painter.setClipPath(path2)
-                    painter.drawImage(rect2, avatars[1])
-                    painter.restore()
-
-                elif count == 3:
-                    # 1 a la izquierda, 2 cuartos a la derecha
-                    painter.drawImage(QRectF(0, 0, size/2, size), avatars[0])
-                    painter.drawImage(QRectF(size/2, 0, size/2, size/2), avatars[1])
-                    painter.drawImage(QRectF(size/2, size/2, size/2, size/2), avatars[2])
-
-                elif count >= 4:
-                    # Cuadrícula 2x2
-                    painter.drawImage(QRectF(0, 0, size/2, size/2), avatars[0])
-                    painter.drawImage(QRectF(size/2, 0, size/2, size/2), avatars[1])
-                    painter.drawImage(QRectF(0, size/2, size/2, size/2), avatars[2])
-                    painter.drawImage(QRectF(size/2, size/2, size/2, size/2), avatars[3])
-
-            finally:
-                painter.end()
-                del painter
-
-            # Convertir la imagen a bytes (PNG)
-            byte_array = QByteArray()
-            buffer = QBuffer(byte_array)
-            buffer.open(QIODevice.OpenModeFlag.WriteOnly)
-            final_image.save(buffer, "PNG")
-            return byte_array.data()
-        except Exception as e:
-            self._log(f"Error al crear el avatar compuesto: {e}")
-            return None
-
-    async def get_avatar(self, user_id, avatar_id, discriminator=None, channel_id=None):
-        if not self._session:
-            return None
-
-        url = None
-        if user_id:
-            if avatar_id:
-                # Avatar personalizado del usuario
-                url = f"https://cdn.discordapp.com/avatars/{user_id}/{avatar_id}.png?size=128"
-            else:
-                # Avatar por defecto
-                try:
-                    if discriminator and str(discriminator) != "0":
-                        index = int(discriminator) % 5
-                    else:
-                        index = (int(user_id) >> 22) % 6
-                    url = f"https://cdn.discordapp.com/embed/avatars/{index}.png"
-                except (ValueError, TypeError):
-                    return None
-        elif avatar_id and channel_id:
-            # Icono de grupo (los grupos usan el endpoint channel-icons)
-            url = f"https://cdn.discordapp.com/channel-icons/{channel_id}/{avatar_id}.png?size=128"
-
-        if not url:
-            # Si no hay URL (p. ej. grupo sin icono), devolver None
-            return None
-
-        try:
-            async with self._session.get(url) as resp:
-                if resp.status == 200:
-                    return await resp.read()
-                elif resp.status == 404 and user_id and avatar_id:
-                    # Usar el avatar por defecto si falta el personalizado
-                    return await self.get_avatar(user_id, None, discriminator)
-        except (aiohttp.ClientError, asyncio.TimeoutError):
-            # Usar también el avatar por defecto si hay error de conexión
-            if user_id and avatar_id:
-                return await self.get_avatar(user_id, None, discriminator)
-        return None
-
-    # ------------------------------------------------------------------
-    # Clasificación de canales DM
+    # Lista de DMs
     # ------------------------------------------------------------------
     @staticmethod
     def _is_dm_channel(channel):
         """¿Es un canal que mostramos como DM? DM directo, grupo, o canal de
         texto privado con destinatarios."""
-        ctype = channel.get("type", 0)
-        return ctype in (1, 3) or (ctype == 0 and "recipients" in channel)
+        ctype = channel.get("type", GUILD_TEXT_CHANNEL)
+        return (ctype in (DM_CHANNEL, GROUP_CHANNEL)
+                or (ctype == GUILD_TEXT_CHANNEL and "recipients" in channel))
 
     @staticmethod
-    def _classify_dm(channel):
-        """Único sitio que decide nombre, usuario y avatar de un canal DM/grupo.
-        Devuelve (name, user_id, avatar_id, discriminator)."""
-        ctype = channel.get("type", 0)
+    def _dm_name(channel):
+        """Nombre visible de un canal DM/grupo."""
+        ctype = channel.get("type", GUILD_TEXT_CHANNEL)
         recipients = channel.get("recipients") or []
-
-        # DM directo (tipo 1) o canal privado con un único destinatario
-        if ctype == 1 or (ctype == 0 and len(recipients) == 1):
+        if ctype == DM_CHANNEL or (ctype == GUILD_TEXT_CHANNEL and len(recipients) == 1):
             if recipients:
                 r = recipients[0]
-                name = r.get("global_name") or r.get("username", "Usuario desconocido")
-                return name, r.get("id"), r.get("avatar"), r.get("discriminator")
-            return "Usuario desconocido", None, None, None
+                return r.get("global_name") or r.get("username", "Usuario desconocido")
+            return "Usuario desconocido"
+        if channel.get("name"):
+            return channel["name"]
+        if ctype == GROUP_CHANNEL and recipients:
+            names = [r.get("global_name") or r.get("username", "Unknown") for r in recipients[:3]]
+            name = f"Grupo: {', '.join(names)}"
+            if len(recipients) > 3:
+                name += f" +{len(recipients) - 3} más"
+            return name
+        return "Grupo desconocido" if ctype == GROUP_CHANNEL else "Chat de grupo"
 
-        # Grupo (tipo 3) o canal con varios destinatarios
-        name = channel.get("name")
-        if not name:
-            if ctype == 3 and recipients:
-                names = [r.get("global_name") or r.get("username", "Unknown") for r in recipients[:3]]
-                name = f"Grupo: {', '.join(names)}"
-                if len(recipients) > 3:
-                    name += f" +{len(recipients) - 3} más"
-            else:
-                name = "Grupo desconocido" if ctype == 3 else "Chat de grupo"
-        return name, None, channel.get("icon"), None
-
-    def _resolve_avatar(self, channel, user_id, avatar_id, discriminator):
-        """Corrutina que descarga el avatar adecuado para un canal, o None si no
-        hay nada que pedir."""
-        if user_id:
-            return self.get_avatar(user_id, avatar_id, discriminator)
-        if avatar_id:
-            return self.get_avatar(None, avatar_id, channel_id=channel["id"])
-        if channel.get("type") == 3:
-            return self.get_composite_avatar(channel.get("recipients", []))
-        return None
+    @staticmethod
+    def _dm_avatars(channel):
+        """Avatares de un canal DM/grupo: el del usuario, el icono del grupo o,
+        si el grupo no tiene icono, los de sus primeros miembros."""
+        recipients = [r for r in channel.get("recipients") or [] if isinstance(r, dict)]
+        if len(recipients) == 1 and channel.get("type") != GROUP_CHANNEL:
+            r = recipients[0]
+            return [user_avatar(r.get("id"), r.get("avatar"), r.get("discriminator"))]
+        if channel.get("icon"):
+            return [group_icon(channel["id"], channel["icon"])]
+        return [user_avatar(r.get("id"), r.get("avatar"), r.get("discriminator"))
+                for r in recipients[:MAX_GROUP_AVATARS]]
 
     async def get_dm_channels(self):
-        headers = {
-            "Authorization": await self.get_token(),
-            "Content-Type": "application/json",
-        }
-
+        headers = {"Authorization": await self.get_token()}
         async with aiohttp.ClientSession(timeout=HTTP_TIMEOUT) as session:
-            self._session = session
             try:
-                async with session.get("https://discord.com/api/v9/users/@me/channels", headers=headers) as resp:
+                async with session.get(f"{API}/users/@me/channels", headers=headers) as resp:
                     if resp.status != 200:
-                        self.error_occurred.emit(f"No se pudo obtener la lista de DMs: HTTP {resp.status}")
+                        self._error(f"No se pudo obtener la lista de DMs: HTTP {resp.status}")
                         return
                     channels = await resp.json()
+            except (aiohttp.ClientError, asyncio.TimeoutError, ValueError) as e:
+                self._error(f"Error al obtener la lista de DMs: {e}")
+                return
 
-                dm_channels = [c for c in channels if self._is_dm_channel(c)]
-                total_channels = len(dm_channels)
+        items = [_list_item(c["id"], self._dm_name(c), self._dm_avatars(c),
+                            _snowflake(c.get("last_message_id")))
+                 for c in channels if self._is_dm_channel(c)]
+        # Ordenar como en Discord: el chat con el mensaje más reciente primero
+        items.sort(key=lambda item: item["sort_key"], reverse=True)
+        self._list_ready(items)
 
-                dm_list = []
-                for idx, channel in enumerate(dm_channels, 1):
-                    try:
-                        self.dm_loading_progress.emit(idx, total_channels)
-
-                        name, user_id, avatar_id, discriminator = self._classify_dm(channel)
-                        avatar_coro = self._resolve_avatar(channel, user_id, avatar_id, discriminator)
-                        avatar = await avatar_coro if avatar_coro is not None else None
-
-                        dm_list.append({
-                            'username': name,
-                            'id': channel['id'],
-                            'user_id': user_id,
-                            'avatar': avatar,
-                            'type': channel.get("type", 0),
-                            'last_message_id': channel.get('last_message_id', '0'),
-                        })
-
-                        # Pequeña pausa para no bloquear la interfaz
-                        await asyncio.sleep(0.05)
-                    except Exception as e:
-                        self._log(f"Error al procesar el canal {channel.get('id', 'desconocido')}: {e}")
-                        continue
-
-                # Ordenar como en Discord, por el mensaje más reciente
-                # Un last_message_id mayor significa un mensaje más nuevo
-                def sort_key(x):
-                    last_msg_id = x.get('last_message_id', '0')
-                    try:
-                        return int(last_msg_id) if last_msg_id else 0
-                    except (ValueError, TypeError):
-                        return 0
-
-                self.dm_list_ready.emit(sorted(dm_list, key=sort_key, reverse=True))
-            except Exception as e:
-                self.error_occurred.emit(f"Error al obtener la lista de DMs: {str(e)}")
-            finally:
-                self._session = None
 
     # ------------------------------------------------------------------
     # Motor de borrado rápido
@@ -373,7 +257,8 @@ class DiscordWorker(QThread):
         para el aviso de indexado; None indica que la llamada es un borrado."""
         try:
             data = await resp.json()
-        except Exception:
+        except (aiohttp.ClientError, ValueError):
+            # Cuerpo ausente o no-JSON: seguimos con los valores de cabecera.
             data = {}
         retry_after = float(data.get("retry_after") or resp.headers.get("Retry-After") or default)
         if resp.status == 429 and data.get("global"):
@@ -389,7 +274,7 @@ class DiscordWorker(QThread):
     async def delete_message(self, session, channel_id, message_id, rate_state):
         """Borrar un mensaje. `rate_state` guarda la espera pendiente del canal
         (de las cabeceras X-RateLimit). Devuelve True si se borró, False si no."""
-        url = f"https://discord.com/api/v9/channels/{channel_id}/messages/{message_id}"
+        url = f"{API}/channels/{channel_id}/messages/{message_id}"
         headers = {"Authorization": await self.get_token()}
 
         for attempt in range(8):
@@ -440,7 +325,7 @@ class DiscordWorker(QThread):
         if self._user_id:
             return self._user_id
         headers = {"Authorization": await self.get_token()}
-        async with session.get("https://discord.com/api/v9/users/@me", headers=headers) as resp:
+        async with session.get(f"{API}/users/@me", headers=headers) as resp:
             if resp.status != 200:
                 return None
             self._user_id = (await resp.json())["id"]
@@ -449,7 +334,7 @@ class DiscordWorker(QThread):
     async def _count_my_messages(self, session, channel_id, user_id):
         """Preguntar a la búsqueda de Discord cuántos mensajes escribió el usuario en este canal.
         Devuelve un número, o None si Discord no lo facilita."""
-        url = (f"https://discord.com/api/v9/channels/{channel_id}/messages/search"
+        url = (f"{API}/channels/{channel_id}/messages/search"
                f"?author_id={user_id}")
         headers = {"Authorization": await self.get_token()}
         for attempt in range(10):
@@ -479,7 +364,7 @@ class DiscordWorker(QThread):
         self._grand_total = 0
         self._processed = 0
         unknown = 0
-        self.progress_update.emit(0, max(len(items), 1))
+        self._progress(0, max(len(items), 1))
         for i, item in enumerate(items, 1):
             if not self._is_running:
                 return
@@ -489,13 +374,13 @@ class DiscordWorker(QThread):
             else:
                 self._channel_totals[item["id"]] = n
                 self._grand_total += n
-            self.progress_update.emit(i, len(items))
+            self._progress(i, len(items))
             if len(items) > 1:
                 self._log(f"Contando {i}/{len(items)}: {names[i-1]} -> "
                           f"{'?' if n is None else n} mensajes (total {self._grand_total})")
         self._log(f"📊 Total de mensajes a borrar: {self._grand_total}"
                   + (f" (+ {unknown} {noun} no se pudieron contar)" if unknown else ""))
-        self.progress_update.emit(0, max(self._grand_total, 1))
+        self._progress(0, max(self._grand_total, 1))
 
     async def _count_all(self, session, channels, user_id, names):
         async def count(ch):
@@ -511,7 +396,7 @@ class DiscordWorker(QThread):
     def _emit_progress(self):
         if self._grand_total:
             # El conteo de la búsqueda puede no ser exacto; nunca pasar del 100%
-            self.progress_update.emit(self._processed, max(self._grand_total, self._processed))
+            self._progress(self._processed, max(self._grand_total, self._processed))
 
     async def _paginate_and_delete(self, session, search_fn, total_key, label, group_by_channel):
         """Bucle común de borrado por búsqueda de autor, compartido por DMs y
@@ -633,21 +518,21 @@ class DiscordWorker(QThread):
         connector = aiohttp.TCPConnector(limit=self.PARALLEL_DMS * 2)
         async with aiohttp.ClientSession(timeout=HTTP_TIMEOUT, connector=connector) as session:
             try:
-                async with session.get("https://discord.com/api/v9/users/@me/channels", headers=headers) as resp:
+                async with session.get(f"{API}/users/@me/channels", headers=headers) as resp:
                     if resp.status != 200:
-                        self.error_occurred.emit(f"No se pudo obtener la lista de DMs: HTTP {resp.status}")
+                        self._error(f"No se pudo obtener la lista de DMs: HTTP {resp.status}")
                         return
                     channels = await resp.json()
 
                 user_id = await self._get_user_id(session)
                 if not user_id:
-                    self.error_occurred.emit("No se pudo obtener la información del usuario")
+                    self._error("No se pudo obtener la información del usuario")
                     return
 
                 dm_channels = [c for c in channels if self._is_dm_channel(c)]
                 self._log(f"Encontrados {len(dm_channels)} DMs. Contando primero tus mensajes...")
                 await self._run_dm_deletion(session, dm_channels, user_id,
-                                            [self._classify_dm(c)[0] for c in dm_channels])
+                                            [self._dm_name(c) for c in dm_channels])
 
                 if self._is_running:
                     self._log(
@@ -662,9 +547,7 @@ class DiscordWorker(QThread):
                         f"Total: {self.total_deleted} mensajes borrados."
                     )
             except Exception as e:
-                self.error_occurred.emit(f"Error durante el borrado de DMs: {str(e)}")
-            finally:
-                self.finished_deletion.emit()
+                self._error(f"Error durante el borrado de DMs: {str(e)}")
 
     async def delete_dms(self, channels):
         """channels: lista de {"id","name"}. Borra tus mensajes en cada DM seleccionado."""
@@ -675,7 +558,7 @@ class DiscordWorker(QThread):
             try:
                 user_id = await self._get_user_id(session)
                 if not user_id:
-                    self.error_occurred.emit("No se pudo obtener la información del usuario")
+                    self._error("No se pudo obtener la información del usuario")
                     return
                 self._log(f"Contando tus mensajes en {len(channels)} DM(s) seleccionados...")
                 await self._run_dm_deletion(session, channels, user_id,
@@ -685,29 +568,7 @@ class DiscordWorker(QThread):
                 else:
                     self._log(f"¡Proceso detenido! Total: {self.total_deleted} mensajes borrados.")
             except Exception as e:
-                self.error_occurred.emit(f"Error durante el borrado de DMs: {str(e)}")
-            finally:
-                self.finished_deletion.emit()
-
-    async def delete_messages(self, channel_id):
-        self.total_deleted = 0
-        async with aiohttp.ClientSession(timeout=HTTP_TIMEOUT) as session:
-            try:
-                user_id = await self._get_user_id(session)
-                if not user_id:
-                    self.error_occurred.emit("No se pudo obtener la información del usuario")
-                    return
-                self._log("Contando tus mensajes en este DM...")
-                await self._count_all(session, [{"id": channel_id}], user_id, [""])
-                count = await self._clean_channel(session, channel_id, user_id)
-                if self._is_running:
-                    self._log(f"¡Borrado del DM completado!\n✓ Mensajes borrados: {count}")
-                else:
-                    self._log(f"¡Proceso detenido! Total: {count} mensajes borrados.")
-            except Exception as e:
-                self.error_occurred.emit(f"Error al borrar mensajes: {str(e)}")
-            finally:
-                self.finished_deletion.emit()
+                self._error(f"Error durante el borrado de DMs: {str(e)}")
 
     # ------------------------------------------------------------------
     # Servidores
@@ -715,41 +576,28 @@ class DiscordWorker(QThread):
     # Usa la búsqueda por servidor de Discord filtrada por autor, que devuelve
     # solo tus mensajes en todos los canales e hilos del servidor.
 
-    async def get_server_list(self):
+    async def _fetch_guilds(self):
+        """Servidores de la cuenta, o None (tras avisar) si Discord no los da."""
         headers = {"Authorization": await self.get_token()}
-        async with aiohttp.ClientSession(timeout=HTTP_TIMEOUT) as session:
-            self._session = session
-            try:
-                async with session.get("https://discord.com/api/v9/users/@me/guilds", headers=headers) as resp:
+        try:
+            async with aiohttp.ClientSession(timeout=HTTP_TIMEOUT) as session:
+                async with session.get(f"{API}/users/@me/guilds", headers=headers) as resp:
                     if resp.status != 200:
-                        self.error_occurred.emit(f"No se pudo obtener la lista de servidores: HTTP {resp.status}")
-                        return
-                    guilds = await resp.json()
+                        self._error(f"No se pudo obtener la lista de servidores: HTTP {resp.status}")
+                        return None
+                    return await resp.json()
+        except (aiohttp.ClientError, asyncio.TimeoutError, ValueError) as e:
+            self._error(f"Error al obtener la lista de servidores: {e}")
+            return None
 
-                server_list = []
-                for idx, g in enumerate(guilds, 1):
-                    self.dm_loading_progress.emit(idx, len(guilds))
-                    icon = None
-                    if g.get("icon"):
-                        try:
-                            url = f"https://cdn.discordapp.com/icons/{g['id']}/{g['icon']}.png?size=128"
-                            async with session.get(url) as r:
-                                if r.status == 200:
-                                    icon = await r.read()
-                        except Exception:
-                            icon = None
-                    server_list.append({
-                        'username': g.get("name", "Servidor desconocido"),
-                        'id': g["id"],
-                        'user_id': None,
-                        'avatar': icon,
-                        'type': 'guild',
-                    })
-                self.dm_list_ready.emit(server_list)
-            except Exception as e:
-                self.error_occurred.emit(f"Error al obtener la lista de servidores: {str(e)}")
-            finally:
-                self._session = None
+    async def get_server_list(self):
+        guilds = await self._fetch_guilds()
+        if guilds is None:
+            return
+        self._list_ready([
+            _list_item(g["id"], g.get("name", "Servidor desconocido"),
+                       [guild_icon(g["id"], g["icon"])] if g.get("icon") else [])
+            for g in guilds])
 
     @staticmethod
     def _extract_hits(data):
@@ -794,13 +642,13 @@ class DiscordWorker(QThread):
 
     async def _search_guild(self, session, guild_id, user_id, max_id=None):
         """Página de mensajes del usuario en un servidor (todos sus canales e hilos)."""
-        base = (f"https://discord.com/api/v9/guilds/{guild_id}/messages/search"
+        base = (f"{API}/guilds/{guild_id}/messages/search"
                 f"?author_id={user_id}&include_nsfw=true")
         return await self._search_messages(session, base, max_id, "este servidor")
 
     async def _search_channel(self, session, channel_id, user_id, max_id=None):
         """Página de mensajes del usuario en un DM/canal concreto."""
-        base = (f"https://discord.com/api/v9/channels/{channel_id}/messages/search"
+        base = (f"{API}/channels/{channel_id}/messages/search"
                 f"?author_id={user_id}")
         return await self._search_messages(session, base, max_id, "este chat")
 
@@ -812,7 +660,7 @@ class DiscordWorker(QThread):
             try:
                 user_id = await self._get_user_id(session)
                 if not user_id:
-                    self.error_occurred.emit("No se pudo obtener la información del usuario")
+                    self._error("No se pudo obtener la información del usuario")
                     return
                 self._log(f"Contando tus mensajes en {len(guilds)} servidor(es)...")
                 await self._count_guilds(session, guilds, user_id, [g["name"] for g in guilds])
@@ -834,53 +682,27 @@ class DiscordWorker(QThread):
                 else:
                     self._log(f"¡Proceso detenido! Total: {self.total_deleted} mensajes borrados.")
             except Exception as e:
-                self.error_occurred.emit(f"Error al borrar mensajes del servidor: {str(e)}")
-            finally:
-                self.finished_deletion.emit()
+                self._error(f"Error al borrar mensajes del servidor: {str(e)}")
 
     async def delete_all_guilds(self):
-        headers = {"Authorization": await self.get_token()}
-        try:
-            async with aiohttp.ClientSession(timeout=HTTP_TIMEOUT) as session:
-                async with session.get("https://discord.com/api/v9/users/@me/guilds", headers=headers) as resp:
-                    if resp.status != 200:
-                        self.error_occurred.emit(f"No se pudo obtener la lista de servidores: HTTP {resp.status}")
-                        self.finished_deletion.emit()
-                        return
-                    guilds = [{"id": g["id"], "name": g.get("name", "Servidor desconocido")} for g in await resp.json()]
-        except Exception as e:
-            # Un fallo de red aquí ocurre antes de delete_guilds, que es quien
-            # normalmente emite finished_deletion; emitirlo para no dejar los
-            # botones bloqueados.
-            self.error_occurred.emit(f"Error al obtener la lista de servidores: {e}")
-            self.finished_deletion.emit()
+        guilds = await self._fetch_guilds()
+        if guilds is None:
             return
-        await self.delete_guilds(guilds)
+        await self.delete_guilds([{"id": g["id"], "name": g.get("name", "Servidor desconocido")}
+                                  for g in guilds])
 
     async def main(self):
         if not await self.get_token():
             return
-
-        if self.mode == "servers":
-            if self.selected_channels:
-                await self.delete_guilds(self.selected_channels)
-            elif not self.selected_channel and not self.delete_all:
-                await self.get_server_list()
-            elif self.delete_all:
-                await self.delete_all_guilds()
-            else:
-                await self.delete_guilds([{"id": self.selected_channel,
-                                           "name": self.selected_name or "Servidor"}])
-            return
-
+        servers = self.mode == "servers"
         if self.selected_channels:
-            await self.delete_dms(self.selected_channels)
-        elif not self.selected_channel and not self.delete_all:
-            await self.get_dm_channels()
+            await (self.delete_guilds(self.selected_channels) if servers
+                   else self.delete_dms(self.selected_channels))
         elif self.delete_all:
-            await self.delete_all_dms()
+            await (self.delete_all_guilds() if servers else self.delete_all_dms())
         else:
-            await self.delete_messages(self.selected_channel)
+            self._emit("list_loading", mode=self.mode)
+            await (self.get_server_list() if servers else self.get_dm_channels())
 
 
 # ----------------------------------------------------------------------
@@ -951,7 +773,8 @@ async def get_discord_token(should_stop=None):
                                     raw = base64.b64decode(enc.split('dQw4w9WgXcQ:')[1].encode())
                                     cipher = AES.new(key, AES.MODE_GCM, raw[3:15])
                                     decrypted = cipher.decrypt(raw[15:])[:-16].decode()
-                                except Exception:
+                                except (ValueError, KeyError, IndexError):
+                                    # base64/AES/decode inválidos: no es un token legible
                                     continue
                                 await try_add(decrypted)
                             # Tokens en texto plano (formato antiguo)
@@ -959,7 +782,7 @@ async def get_discord_token(should_stop=None):
                                 if cancelled():
                                     break
                                 await try_add(candidate)
-                except Exception:
+                except OSError:
                     # Un archivo ilegible no corta el resto de la carpeta
                     continue
         except Exception:
@@ -972,7 +795,39 @@ async def validate_token(token):
     try:
         headers = {"Authorization": token}
         async with aiohttp.ClientSession(timeout=HTTP_TIMEOUT) as session:
-            async with session.get("https://discord.com/api/v9/users/@me", headers=headers) as response:
+            async with session.get(f"{API}/users/@me", headers=headers) as response:
                 return response.status == 200
     except (aiohttp.ClientError, asyncio.TimeoutError):
         return False
+
+
+async def _fetch_account(session, token):
+    """Cuenta de un token ({id, username, avatar, token}) o None si no vale."""
+    try:
+        async with session.get(f"{API}/users/@me", headers={"Authorization": token}) as resp:
+            if resp.status != 200:
+                return None
+            data = await resp.json()
+    except (aiohttp.ClientError, asyncio.TimeoutError, ValueError):
+        return None
+    return {"id": data["id"],
+            "username": data.get("global_name") or data.get("username", "?"),
+            "avatar": user_avatar(data["id"], data.get("avatar"), data.get("discriminator")),
+            "token": token}
+
+
+async def find_accounts():
+    """Cuentas de Discord con sesión abierta en este equipo, una por cuenta.
+
+    Una misma cuenta puede tener varios tokens válidos (sesiones distintas,
+    Canary/PTB, token rotado que aún no ha caducado); se queda el primero."""
+    tokens = await get_discord_token()
+    if not tokens:
+        return []
+    async with aiohttp.ClientSession(timeout=HTTP_TIMEOUT) as session:
+        accounts = await asyncio.gather(*(_fetch_account(session, t) for t in tokens))
+    unique = {}
+    for account in accounts:
+        if account and account["id"] not in unique:
+            unique[account["id"]] = account
+    return list(unique.values())

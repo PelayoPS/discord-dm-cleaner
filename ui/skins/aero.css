@@ -1,0 +1,176 @@
+/* Familia Aero (Frutiger Aero noche/día y Frutiger Evil): estructura común.
+   Cristal esmerilado con blur real, botones "glossy" con reflejo partido,
+   botones de título como Windows 7 (cerrar rojo), barra de progreso de Vista
+   con brillo que recorre la barra, y burbujas subiendo por el fondo.
+   Cada skin de la familia solo pone la paleta (variables --aero-*) y su escena. */
+@layer skin {
+  [data-family="aero"] {
+    --font: "Segoe UI", system-ui, sans-serif;
+    --radius-panel: 16px;
+    --radius-control: 999px;
+    --radius-item: 8px;
+    --radius-avatar: 50%;
+    --surface-blur: blur(16px) saturate(160%);
+    --focus-ring: 0 0 0 2px var(--aero-glow), 0 0 12px var(--aero-glow);
+    --gloss: linear-gradient(rgb(255 255 255 / .55) 0%, rgb(255 255 255 / .16) 48%, transparent 50%);
+    --gloss-soft: linear-gradient(rgb(255 255 255 / .3) 0%, transparent 50%);
+
+    background: var(--aero-sky);
+
+    & .window { border: 1px solid var(--aero-frame); }
+
+    /* Barra de título de cristal con su reflejo */
+    & .titlebar {
+      background: var(--gloss-soft), var(--aero-titlebar);
+      backdrop-filter: blur(20px) saturate(170%);
+      border-bottom: 1px solid var(--aero-frame);
+      box-shadow: inset 0 1px 0 rgb(255 255 255 / .35);
+    }
+    & :is(.app-title, .dialog-title) {
+      color: var(--aero-title-text);
+      text-shadow: 0 0 10px var(--aero-title-halo), 0 0 2px var(--aero-title-halo);
+    }
+    & .logo { stroke: var(--aero-title-ink); }
+
+    /* Botones de título agrupados y colgando del borde superior, como en Windows 7 */
+    & .caption-btn {
+      align-self: flex-start;
+      width: 28px; height: 20px;
+      color: var(--aero-caption-ink);
+      background: var(--gloss), var(--aero-caption);
+      border: 1px solid var(--aero-caption-edge); border-top: 0;
+      box-shadow: inset 0 0 0 1px rgb(255 255 255 / .25);
+      & .icon { font-size: 10px; stroke-width: 2; filter: drop-shadow(0 0 2px rgb(255 255 255 / .6)); }
+      &:hover { background: var(--gloss), var(--aero-caption-hover); box-shadow: 0 0 10px var(--aero-glow); }
+      &:first-of-type { border-bottom-left-radius: 6px; }
+      & + .caption-btn { border-left: 0; }
+      &.close {
+        width: 46px;
+        border-bottom-right-radius: 6px;
+        background: var(--gloss), linear-gradient(#e08a75, #c7462d 50%, #b02e16 51%, #d4583d);
+        color: #fff;
+        &:hover { background: var(--gloss), linear-gradient(#f4a08a, #e2553a 50%, #cf3a1d 51%, #f07052);
+                  box-shadow: 0 0 12px rgb(255 90 60 / .8); }
+      }
+    }
+    & .dialog .caption-btn.close { border-bottom-left-radius: 6px; border-left: 1px solid var(--aero-caption-edge); }
+    & .titlebar { padding-right: 8px; }
+
+    & .skin-select {
+      background: var(--gloss-soft), var(--aero-field);
+      border-color: var(--aero-edge);
+      align-self: center;
+      & option { background: var(--aero-option-bg); color: var(--text); }
+    }
+
+    /* Botones glossy tipo píldora: reflejo partido arriba, color abajo */
+    & .btn {
+      color: var(--aero-btn-text);
+      text-shadow: var(--aero-btn-text-shadow);
+      background: var(--gloss), linear-gradient(var(--aero-btn-top), var(--aero-btn-bottom));
+      border-color: var(--aero-btn-edge);
+      box-shadow: inset 0 0 0 1px rgb(255 255 255 / .28), 0 1px 3px rgb(0 0 0 / .3);
+      &:hover:not(:disabled) {
+        background: var(--gloss), linear-gradient(var(--aero-btn-hover-top), var(--aero-btn-bottom));
+        box-shadow: inset 0 0 0 1px rgb(255 255 255 / .4), 0 0 14px var(--aero-glow);
+      }
+      &:active:not(:disabled), &[aria-pressed="true"] {
+        background: var(--gloss-soft), linear-gradient(var(--aero-btn-bottom), var(--aero-btn-top));
+        box-shadow: inset 0 2px 5px rgb(0 0 0 / .35);
+      }
+      &:disabled { opacity: .5; filter: saturate(.4); }
+      &.danger {
+        --aero-btn-top: var(--aero-danger-top);
+        --aero-btn-hover-top: var(--aero-danger-hover-top);
+        --aero-btn-bottom: var(--aero-danger-bottom);
+        --aero-btn-edge: var(--aero-danger-edge);
+        --aero-glow: var(--aero-danger-glow);
+      }
+    }
+
+    & .field {
+      background: var(--aero-field);
+      border-color: var(--aero-edge);
+      box-shadow: inset 0 1px 3px rgb(0 0 0 / .25);
+      &:focus-visible { border-color: var(--accent); box-shadow: inset 0 1px 3px rgb(0 0 0 / .25), var(--focus-ring); }
+    }
+
+    /* Paneles de cristal con borde claro y reflejo diagonal */
+    & .panel {
+      background: linear-gradient(155deg, rgb(255 255 255 / .22), rgb(255 255 255 / .04) 45%, transparent 60%),
+                  var(--aero-panel);
+      border-color: var(--aero-panel-edge);
+      box-shadow: inset 0 1px 0 rgb(255 255 255 / .45), 0 10px 30px var(--aero-shadow);
+    }
+    & .section-title { color: var(--aero-heading); text-shadow: 0 0 8px var(--aero-title-halo); }
+
+    & .list {
+      background: var(--aero-list);
+      border-color: var(--aero-edge);
+      border-radius: 12px;
+      box-shadow: inset 0 1px 4px rgb(0 0 0 / .25);
+    }
+    & .item {
+      &:hover { background: var(--aero-item-hover); border-color: var(--aero-item-hover-edge); }
+      &[aria-selected="true"] {
+        background: linear-gradient(rgb(255 255 255 / .35), transparent 60%), var(--aero-item-selected);
+        border-color: var(--aero-item-selected-edge);
+        box-shadow: inset 0 0 0 1px rgb(255 255 255 / .25), 0 0 10px var(--aero-glow);
+      }
+    }
+    & .avatar { box-shadow: 0 0 0 1px var(--aero-edge), 0 0 6px var(--aero-glow); background: var(--aero-field); }
+
+    /* Barra de progreso de Vista: verde glossy con un brillo que la recorre */
+    & .progress {
+      border-radius: 6px;
+      border-color: var(--aero-edge);
+      background: var(--gloss-soft), var(--aero-progress-track);
+      box-shadow: inset 0 1px 3px rgb(0 0 0 / .3);
+    }
+    & .progress-fill {
+      clip-path: inset(0 calc(100% - var(--progress) * 100%) 0 0 round 5px);
+      background: var(--gloss), linear-gradient(var(--aero-progress-top), var(--aero-progress-bottom));
+      &::after {
+        content: ""; position: absolute; inset: 0 auto 0 -40%; width: 40%;
+        background: linear-gradient(90deg, transparent, rgb(255 255 255 / .65), transparent);
+        animation: aero-sweep 2.2s ease-in-out infinite;
+      }
+    }
+    & .progress-label { color: var(--aero-progress-text); text-shadow: 0 0 4px var(--aero-title-halo); }
+
+    & .scroll::-webkit-scrollbar-thumb {
+      background: var(--gloss), linear-gradient(90deg, var(--aero-btn-top), var(--aero-btn-bottom));
+      background-clip: padding-box;
+    }
+
+    & .dialog {
+      background: linear-gradient(155deg, rgb(255 255 255 / .2), transparent 50%), var(--aero-dialog);
+      border-color: var(--aero-frame);
+      backdrop-filter: blur(24px) saturate(170%);
+      box-shadow: 0 0 0 1px rgb(255 255 255 / .2) inset, 0 20px 60px var(--aero-shadow), 0 0 30px var(--aero-glow);
+      &::backdrop { background: var(--aero-backdrop); }
+    }
+    --warning-fill: #ffd24a; --warning-edge: #b07800; --warning-mark: #3a2600;
+
+    /* Burbujas que suben por el fondo, con reflejo especular y borde iridiscente */
+    & .scene > i {
+      left: var(--x); bottom: calc(var(--s) * -1.5);
+      width: var(--s); aspect-ratio: 1; border-radius: 50%;
+      background:
+        radial-gradient(circle at 32% 28%, rgb(255 255 255 / .95) 0 5%, rgb(255 255 255 / .3) 12%, transparent 30%),
+        radial-gradient(circle, transparent 55%, var(--aero-bubble-rim) 68%, rgb(255 255 255 / .55) 72%, transparent 74%),
+        radial-gradient(circle, var(--aero-bubble-core), transparent 70%);
+      animation: aero-rise var(--t) linear var(--d) infinite;
+      opacity: .85;
+    }
+  }
+
+  @keyframes aero-sweep { to { left: 110%; } }
+  @keyframes aero-rise {
+    0%   { transform: translate(0, 0) scale(.9); opacity: 0; }
+    10%  { opacity: .85; }
+    50%  { transform: translate(18px, -55vh) scale(1); }
+    90%  { opacity: .7; }
+    100% { transform: translate(-10px, -115vh) scale(1.05); opacity: 0; }
+  }
+}

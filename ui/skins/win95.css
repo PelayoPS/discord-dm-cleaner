@@ -1,0 +1,149 @@
+/* Windows 95: gris #c0c0c0, biseles 3D de dos píxeles, barra de título azul
+   marino, botones con contorno negro cuando son el predeterminado, foco con
+   línea de puntos, scrollbars con trama y flechas, progreso a bloques.
+   Sin degradados, sin esquinas redondeadas, sin animaciones. */
+@layer skin {
+  [data-family="win95"] {
+    color-scheme: light;
+    --font: "Microsoft Sans Serif", Tahoma, sans-serif;
+    --font-size: 11px;
+    --face: #c0c0c0;
+    --face-light: #dfdfdf;
+    --shadow: #808080;
+    --dark: #0a0a0a;
+    --navy: #000080;
+    --raised: inset -1px -1px var(--dark), inset 1px 1px #fff,
+              inset -2px -2px var(--shadow), inset 2px 2px var(--face-light);
+    --sunken: inset -1px -1px #fff, inset 1px 1px var(--shadow),
+              inset -2px -2px var(--face-light), inset 2px 2px var(--dark);
+    --pressed: inset -1px -1px #fff, inset 1px 1px var(--dark),
+               inset -2px -2px var(--face-light), inset 2px 2px var(--shadow);
+
+    --text: #000000;
+    --text-muted: #000000;
+    --accent: #000000;
+    --window-bg: var(--face);
+    --radius-panel: 0; --radius-control: 0; --radius-item: 0; --radius-avatar: 0;
+    --duration: 0ms;
+    --focus-ring: none;
+    --dialog-backdrop: transparent;
+
+    background: var(--face);
+    -webkit-font-smoothing: none;
+
+    & :focus-visible { outline: 1px dotted #000; outline-offset: -4px; box-shadow: var(--raised); }
+
+    & .window { box-shadow: var(--raised); padding: 3px; }
+    & .titlebar {
+      --titlebar-height: 20px;
+      padding: 0 2px 0 3px; gap: 2px;
+      background: var(--navy);
+    }
+    & :is(.app-title, .dialog-title) { color: #fff; font-weight: 700; letter-spacing: 0; }
+    --logo-fill: #ffff00;
+    & .logo { stroke: #000; }
+
+    & .caption-btn {
+      width: 16px; height: 14px;
+      color: #000; background: var(--face);
+      box-shadow: var(--raised);
+      & .icon { font-size: 8px; stroke-width: 2.4; stroke-linecap: square; }
+      &:hover { background: var(--face); }
+      &:active { box-shadow: var(--pressed); & .icon { translate: 1px 1px; } }
+      &.close { margin-left: 2px; }
+      &.close:hover { background: var(--face); color: #000; }
+    }
+    & .skin-select {
+      height: 18px; margin-right: 4px; padding: 0 2px;
+      color: #000; background: #fff; border: 0; box-shadow: var(--sunken);
+      & option { background: #fff; color: #000; }
+    }
+
+    & .btn {
+      min-height: 23px; min-width: 75px; padding: 0 12px;
+      color: #000; background: var(--face);
+      border: 0; box-shadow: var(--raised);
+      &:hover:not(:disabled) { background: var(--face); }
+      &:active:not(:disabled), &[aria-pressed="true"] {
+        background: var(--face); box-shadow: var(--pressed); transform: none; padding-top: 2px; padding-left: 14px;
+      }
+      &[aria-pressed="true"] { background: repeating-conic-gradient(var(--face) 0 25%, #fff 0 50%) 0 0 / 2px 2px; }
+      &.primary { box-shadow: inset 0 0 0 1px #000, inset -2px -2px var(--dark), inset 2px 2px #fff,
+                              inset -3px -3px var(--shadow), inset 3px 3px var(--face-light); }
+      &:disabled { opacity: 1; color: var(--shadow); text-shadow: 1px 1px 0 #fff; }
+      &.icon-only { min-width: 23px; width: 23px; }
+      &.compact { min-width: 0; min-height: 18px; padding: 0 6px; font-size: 11px; }
+      &.compact.icon-only { width: 20px; padding: 0; }
+    }
+
+    & .field {
+      min-height: 21px; padding: 0 4px;
+      color: #000; background: #fff;
+      border: 0; box-shadow: var(--sunken);
+      &::placeholder { color: var(--shadow); }
+      &:focus-visible { outline: none; box-shadow: var(--sunken); }
+    }
+
+    /* Los paneles son "group boxes": línea grabada en vez de relieve */
+    & .panel {
+      background: transparent;
+      border: 1px solid var(--shadow);
+      box-shadow: 1px 1px 0 #fff, inset 1px 1px 0 #fff;
+      padding: 10px;
+    }
+    & .section-title { color: #000; font-size: 11px; font-weight: 700; }
+    & .loading { color: #000; font-size: 11px; }
+
+    & .list { background: #fff; border: 0; box-shadow: var(--sunken); padding: 3px; }
+    & .item {
+      min-height: 20px; padding: 1px 3px; margin: 0; gap: 6px;
+      &:hover { background: none; }
+      &[aria-selected="true"] { color: #fff; font-weight: 400; background: var(--navy); border-color: transparent; }
+    }
+    & .avatar { width: 16px; height: 16px; background: var(--face); color: #000; font-size: 9px; }
+    & .avatar.large { width: 20px; height: 20px; }
+    & .log-panel .list { font-family: "Fixedsys", "Courier New", monospace; font-size: 12px; }
+
+    /* Progreso a bloques azul marino dentro de un hueco hundido */
+    & .progress { height: 22px; background: #fff; border: 0; box-shadow: var(--sunken); }
+    & .progress-fill {
+      inset: 3px;
+      clip-path: inset(0 calc(100% - var(--progress) * 100%) 0 0);
+      background: repeating-linear-gradient(90deg, var(--navy) 0 9px, transparent 9px 11px);
+    }
+    & .progress-label { color: #fff; mix-blend-mode: difference; font-weight: 400; }
+
+    /* Scrollbar clásica: trama de puntos, pulgar en relieve y flechas */
+    & .scroll::-webkit-scrollbar { width: 16px; }
+    & .scroll::-webkit-scrollbar-track {
+      background: repeating-conic-gradient(var(--face) 0 25%, #fff 0 50%) 0 0 / 2px 2px;
+    }
+    & .scroll::-webkit-scrollbar-thumb {
+      background: var(--face); border: 0; border-radius: 0; box-shadow: var(--raised);
+    }
+    & .scroll::-webkit-scrollbar-button:single-button {
+      display: block; width: 16px; height: 16px;
+      background-color: var(--face); box-shadow: var(--raised);
+      background-repeat: no-repeat; background-position: center;
+    }
+    & .scroll::-webkit-scrollbar-button:single-button:vertical:decrement {
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='7' height='4'%3E%3Cpath d='M3 0h1v1h1v1h1v1h1v1H0V3h1V2h1V1h1z'/%3E%3C/svg%3E");
+    }
+    & .scroll::-webkit-scrollbar-button:single-button:vertical:increment {
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='7' height='4'%3E%3Cpath d='M0 0h7v1H6v1H5v1H4v1H3V3H2V2H1V1H0z'/%3E%3C/svg%3E");
+    }
+    & .scroll::-webkit-scrollbar-button:single-button:active { box-shadow: var(--pressed); }
+
+    & .dialog {
+      background: var(--face); color: #000;
+      border: 0; box-shadow: var(--raised); padding: 3px;
+      &[open] { animation: none; }
+      & .titlebar { --titlebar-height: 20px; }
+    }
+    & .dialog-body { padding: 14px 12px; }
+    & .dialog-buttons { justify-content: center; padding: 0 12px 12px; & .btn { min-width: 75px; } }
+    --warning-fill: #ffff00; --warning-edge: #000; --warning-mark: #000;
+
+    & .scene { display: none; }
+  }
+}

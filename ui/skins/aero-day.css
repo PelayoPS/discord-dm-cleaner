@@ -1,0 +1,79 @@
+/* Frutiger Aero (día): cielo azul con sol y rayos de luz, colinas verdes
+   brillantes, agua aqua glossy y burbujas transparentes. Optimismo de 2007. */
+@layer skin {
+  [data-skin="aero-sky"] {
+    color-scheme: light;
+    --text: #08344f;
+    --text-muted: #3a6782;
+    --accent: #0a7bbf;
+    --danger: #d23a1e;
+    --window-bg: #e6f7ff;
+
+    --aero-sky:
+      radial-gradient(45% 40% at 88% 4%, rgb(255 255 240 / 1) 0%, rgb(255 255 220 / .5) 35%, transparent 70%),
+      repeating-conic-gradient(from 190deg at 88% 0%, rgb(255 255 255 / .16) 0 3deg, transparent 3deg 11deg),
+      linear-gradient(#1688dc 0%, #5ec0f4 40%, #bfeaff 68%, #effcff 100%);
+    --aero-frame: rgb(255 255 255 / .85);
+    --aero-edge: rgb(80 165 215 / .6);
+    --aero-glow: rgb(80 200 255 / .55);
+    --aero-shadow: rgb(10 80 130 / .22);
+    --aero-titlebar: linear-gradient(rgb(255 255 255 / .6), rgb(190 232 255 / .45));
+    --aero-title-text: #064a74;
+    --aero-title-halo: rgb(255 255 255 / .95);
+    --aero-title-ink: #ffffff;
+    --aero-heading: #075d93;
+    --aero-caption: linear-gradient(rgb(255 255 255 / .75), rgb(170 220 245 / .7));
+    --aero-caption-hover: linear-gradient(#ffffff, #8fd6ff);
+    --aero-caption-edge: rgb(60 140 190 / .55);
+    --aero-caption-ink: #0a4567;
+
+    --aero-btn-top: #e6f8ff;
+    --aero-btn-hover-top: #ffffff;
+    --aero-btn-bottom: #48b8ee;
+    --aero-btn-edge: #2a8cc4;
+    --aero-btn-text: #04304a;
+    --aero-btn-text-shadow: 0 1px 0 rgb(255 255 255 / .7);
+    --aero-danger-top: #fff0ea;
+    --aero-danger-hover-top: #ffffff;
+    --aero-danger-bottom: #f2856a;
+    --aero-danger-edge: #c7563a;
+    --aero-danger-glow: rgb(255 130 100 / .6);
+
+    --aero-field: rgb(255 255 255 / .82);
+    --aero-option-bg: #f2fbff;
+    --aero-panel: rgb(255 255 255 / .42);
+    --aero-panel-edge: rgb(255 255 255 / .9);
+    --aero-list: rgb(255 255 255 / .62);
+    --aero-item-hover: rgb(130 210 255 / .25);
+    --aero-item-hover-edge: rgb(110 190 240 / .5);
+    --aero-item-selected: linear-gradient(rgb(150 225 120 / .55), rgb(70 180 235 / .45));
+    --aero-item-selected-edge: #3aa6de;
+    --aero-progress-track: linear-gradient(#e2e2e2, #f8f8f8);
+    --aero-progress-top: #b9f59f;
+    --aero-progress-bottom: #2fa81b;
+    --aero-progress-text: #06301a;
+    --aero-dialog: rgb(240 251 255 / .78);
+    --aero-backdrop: rgb(20 90 140 / .2);
+    --aero-bubble-rim: rgb(255 255 255 / .75);
+    --aero-bubble-core: rgb(160 230 255 / .25);
+
+    /* Colinas verdes glossy en el horizonte */
+    & .scene::before, & .scene::after {
+      content: ""; position: absolute; border-radius: 50%;
+    }
+    & .scene::before {
+      left: -25%; right: 20%; bottom: -62%; height: 85%;
+      background:
+        radial-gradient(60% 30% at 45% 8%, rgb(255 255 255 / .55), transparent 70%),
+        radial-gradient(ellipse at 50% 0%, #c6f78f 0%, #66cc3c 30%, #2c932a 65%, #1b6e1f 100%);
+      box-shadow: 0 -4px 40px rgb(255 255 255 / .6);
+    }
+    & .scene::after {
+      left: 35%; right: -30%; bottom: -66%; height: 80%;
+      background:
+        radial-gradient(55% 28% at 50% 8%, rgb(255 255 255 / .5), transparent 70%),
+        radial-gradient(ellipse at 50% 0%, #b4f07a 0%, #4fbb30 35%, #237f22 75%);
+      box-shadow: 0 -4px 30px rgb(255 255 255 / .5);
+    }
+  }
+}

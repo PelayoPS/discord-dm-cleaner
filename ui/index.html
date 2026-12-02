@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Discord Evil</title>
+  <link rel="stylesheet" href="app.css">
+  <link rel="stylesheet" href="skins/aero.css">
+  <link rel="stylesheet" href="skins/aero-night.css">
+  <link rel="stylesheet" href="skins/aero-day.css">
+  <link rel="stylesheet" href="skins/frutiger-evil.css">
+  <link rel="stylesheet" href="skins/glass.css">
+  <link rel="stylesheet" href="skins/win95.css">
+</head>
+<body data-view="login" data-skin="dark-aero" data-family="aero">
+  <!-- Iconos SVG (se usan con <use href="#i-...">) -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-minimize" viewBox="0 0 12 12"><path d="M1.5 6h9"/></symbol>
+    <symbol id="i-maximize" viewBox="0 0 12 12"><rect x="1.5" y="1.5" width="9" height="9" rx="1"/></symbol>
+    <symbol id="i-restore" viewBox="0 0 12 12"><rect x="1.5" y="3.5" width="7" height="7" rx="1"/><path d="M3.5 3.5V2.5a1 1 0 0 1 1-1h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-1"/></symbol>
+    <symbol id="i-close" viewBox="0 0 12 12"><path d="M2 2l8 8M10 2l-8 8"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 16 16"><path d="M13.5 8A5.5 5.5 0 1 1 11.9 4.1"/><path d="M13.5 2v3.5H10"/></symbol>
+    <symbol id="i-zoom-in" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="M10.4 10.4 14 14M5 7h4M7 5v4"/></symbol>
+    <symbol id="i-zoom-out" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="M10.4 10.4 14 14M5 7h4"/></symbol>
+    <symbol id="i-warning" viewBox="0 0 32 32"><path class="warning-fill" d="M16 3 30 28H2Z"/><path class="warning-mark" d="M16 12v7M16 23v.5"/></symbol>
+    <symbol id="i-logo" viewBox="0 0 16 16"><circle class="logo-fill" cx="8" cy="8" r="6.5"/><path d="M5 9.5c1.6 1.4 4.4 1.4 6 0"/><path d="M5.5 6.2l1.6.8M10.5 6.2l-1.6.8"/></symbol>
+  </svg>
+
+  <!-- Fondo decorativo de cada skin (burbujas, aurora, manchas de color...) -->
+  <div class="scene" aria-hidden="true">
+    <i style="--x:6%;--s:46px;--d:0s;--t:19s"></i>
+    <i style="--x:22%;--s:22px;--d:-7s;--t:15s"></i>
+    <i style="--x:38%;--s:64px;--d:-3s;--t:24s"></i>
+    <i style="--x:55%;--s:30px;--d:-11s;--t:17s"></i>
+    <i style="--x:70%;--s:52px;--d:-5s;--t:21s"></i>
+    <i style="--x:86%;--s:26px;--d:-14s;--t:16s"></i>
+    <i style="--x:94%;--s:40px;--d:-9s;--t:23s"></i>
+    <i style="--x:47%;--s:18px;--d:-2s;--t:13s"></i>
+  </div>
+
+  <div class="window">
+    <header class="titlebar pywebview-drag-region" id="titlebar">
+      <span class="app-title pywebview-drag-region">
+        <svg class="icon logo" aria-hidden="true"><use href="#i-logo"/></svg>Discord Evil
+      </span>
+      <span class="spacer pywebview-drag-region"></span>
+      <div class="zoom-control" role="group" aria-label="Zoom">
+        <button class="btn compact icon-only" id="zoom-out-btn" aria-label="Reducir zoom (Ctrl -)" title="Reducir zoom (Ctrl -)">
+          <svg class="icon" aria-hidden="true"><use href="#i-zoom-out"/></svg>
+        </button>
+        <button class="btn compact zoom-level" id="zoom-reset-btn" title="Restablecer zoom (Ctrl 0)">100 %</button>
+        <button class="btn compact icon-only" id="zoom-in-btn" aria-label="Aumentar zoom (Ctrl +)" title="Aumentar zoom (Ctrl +)">
+          <svg class="icon" aria-hidden="true"><use href="#i-zoom-in"/></svg>
+        </button>
+      </div>
+      <select class="skin-select" id="skin-select" aria-label="Skin de la app" hidden></select>
+      <button class="caption-btn" id="minimize-btn" aria-label="Minimizar" title="Minimizar">
+        <svg class="icon" aria-hidden="true"><use href="#i-minimize"/></svg>
+      </button>
+      <button class="caption-btn" id="maximize-btn" aria-label="Maximizar" title="Maximizar" hidden>
+        <svg class="icon" aria-hidden="true"><use href="#i-maximize"/></svg>
+      </button>
+      <button class="caption-btn close" id="close-btn" aria-label="Cerrar" title="Cerrar">
+        <svg class="icon" aria-hidden="true"><use href="#i-close"/></svg>
+      </button>
+    </header>
+
+    <!-- Login -->
+    <section class="login zoomable" id="login-view">
+      <div class="login-content" id="login-content">
+        <label class="label" for="token-input">Introduce tu token de Discord o elige uno detectado:</label>
+        <input class="field" id="token-input" type="password" placeholder="Token de Discord" autocomplete="off" spellcheck="false">
+        <button class="btn primary" id="login-btn">Entrar</button>
+        <div class="row">
+          <button class="btn" id="accounts-btn" aria-pressed="false" aria-controls="account-list">Tokens activos</button>
+          <button class="btn icon-only" id="reload-accounts-btn" aria-label="Volver a buscar tokens" title="Volver a buscar tokens" hidden>
+            <svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg>
+          </button>
+        </div>
+        <ul class="list scroll token-list" id="account-list" aria-label="Cuentas detectadas" hidden></ul>
+      </div>
+    </section>
+
+    <!-- Ventana principal -->
+    <main class="main zoomable" id="main-view" hidden>
+      <div class="main-layout">
+        <section class="panel channels">
+          <div class="header-row">
+            <h2 class="section-title" id="list-title">Lista de DMs</h2>
+            <button class="btn" id="mode-btn" title="Cambiar entre DMs y servidores">Servidores</button>
+          </div>
+          <div class="loading" id="loading-label" role="status"></div>
+          <input class="field" id="search-input" type="search" placeholder="Buscar..." aria-label="Buscar en la lista" spellcheck="false">
+          <ul class="list scroll" id="channel-list" role="listbox" aria-labelledby="list-title" aria-multiselectable="true" tabindex="0"></ul>
+        </section>
+  
+        <div class="side">
+          <section class="panel actions">
+            <button class="btn danger" id="delete-btn" title="Borra los elementos seleccionados (elige varios con Ctrl o Shift)">Borrar</button>
+            <button class="btn danger" id="delete-all-btn">Borrar todo</button>
+            <button class="btn" id="reload-btn">Recargar</button>
+            <button class="btn" id="stop-btn" disabled>Detener</button>
+          </section>
+          <section class="panel">
+            <div class="progress" id="progress" role="progressbar" aria-label="Progreso del borrado" aria-valuemin="0" hidden>
+              <div class="progress-fill"></div>
+              <div class="progress-label" id="progress-label"></div>
+            </div>
+          </section>
+          <section class="panel log-panel">
+            <h2 class="section-title" id="log-title">Registro</h2>
+            <ol class="list scroll" id="log-list" aria-labelledby="log-title" aria-live="polite"></ol>
+          </section>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <div class="resize n" data-edge="n"></div><div class="resize s" data-edge="s"></div>
+  <div class="resize e" data-edge="e"></div><div class="resize w" data-edge="w"></div>
+  <div class="resize ne" data-edge="ne"></div><div class="resize nw" data-edge="nw"></div>
+  <div class="resize se" data-edge="se"></div><div class="resize sw" data-edge="sw"></div>
+
+  <!-- Diálogo con el estilo de la app (sustituye a alert/confirm nativos) -->
+  <dialog class="dialog zoomable" id="dialog" aria-labelledby="dialog-title">
+    <div class="titlebar">
+      <span class="dialog-title" id="dialog-title"></span>
+      <button class="caption-btn close" id="dialog-close-btn" aria-label="Cerrar" title="Cerrar">
+        <svg class="icon" aria-hidden="true"><use href="#i-close"/></svg>
+      </button>
+    </div>
+    <div class="dialog-body">
+      <svg class="dialog-icon" id="dialog-icon" aria-hidden="true"><use href="#i-warning"/></svg>
+      <p class="dialog-message" id="dialog-message"></p>
+    </div>
+    <div class="dialog-buttons" id="dialog-buttons"></div>
+  </dialog>
+
+  <script src="app.js"></script>
+</body>
+</html>

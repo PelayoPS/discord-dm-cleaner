@@ -1,25 +1,23 @@
-import gc
+import os
 import sys
-from PyQt6.QtWidgets import QApplication
-from style import APP_STYLE
-from login import LoginWindow
+
+import webview
+
+from bridge import AppBridge, create_window
+
+
+def _ui_dir():
+    """Carpeta ui/ junto al código, o dentro del ejecutable de PyInstaller."""
+    base = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
+    return os.path.join(base, "ui")
 
 
 def main():
-    app = QApplication(sys.argv)
-    app.setStyle("Fusion")          # base neutra sobre la que aplicar el estilo
-    app.setStyleSheet(APP_STYLE)
-
-    window = LoginWindow()
-    window.show()
-    exit_code = app.exec()
-
-    # Destruir las ventanas (y sus hilos Qt) de forma determinista con el
-    # intérprete aún vivo. Si se dejan para la finalización de Python, el orden
-    # de destrucción de los objetos Qt/C++ puede provocar un fallo al cerrar.
-    window = None
-    gc.collect()
-    sys.exit(exit_code)
+    # Solo arrastra quien tenga la clase de región de arrastre (la barra de
+    # título), no sus botones: así un clic en "cerrar" no mueve la ventana.
+    webview.settings["DRAG_REGION_DIRECT_TARGET_ONLY"] = True
+    create_window(AppBridge(), os.path.join(_ui_dir(), "index.html"))
+    webview.start()
 
 
 if __name__ == "__main__":

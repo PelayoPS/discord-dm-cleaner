@@ -1,0 +1,352 @@
+/* Estructura y componentes de la interfaz.
+   Aquí solo hay disposición y comportamiento; el aspecto de cada skin vive en
+   ui/skins/*.css, que redefinen las variables y, cuando hace falta, la forma
+   de los componentes (brillo Aero, biseles de Windows 95...).
+   Orden de capas: lo de un skin siempre gana a lo de aquí. */
+@layer base, components, skin;
+
+/* Progreso animable: registrar la variable permite transicionarla (clip-path) */
+@property --progress {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+
+@layer base {
+  /* Los tokens se declaran en <body> (donde el skin pone sus colores) y no en
+     :root: así los derivados, como --control-text: var(--text), se resuelven
+     con la paleta del skin activo y no con la de por defecto. */
+  body {
+    --font: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+    --font-size: 13px;
+    --text: #e6edf7;
+    --text-muted: #9aa7b8;
+    --accent: #5ec8ff;
+    --danger: #ff5a5a;
+    --focus-ring: 0 0 0 2px var(--accent);
+
+    --window-bg: #0b1220;
+    --titlebar-bg: #111a2b;
+    --titlebar-text: var(--accent);
+    --titlebar-height: 34px;
+
+    --surface: rgb(255 255 255 / .04);
+    --surface-border: rgb(255 255 255 / .1);
+    --surface-blur: none;
+    --surface-shadow: none;
+
+    --control-bg: rgb(255 255 255 / .08);
+    --control-hover-bg: rgb(255 255 255 / .14);
+    --control-active-bg: rgb(255 255 255 / .04);
+    --control-border: rgb(255 255 255 / .16);
+    --control-text: var(--text);
+    --control-disabled-text: var(--text-muted);
+
+    --field-bg: rgb(0 0 0 / .25);
+    --field-border: var(--control-border);
+    --list-bg: rgb(0 0 0 / .2);
+    --item-hover-bg: rgb(255 255 255 / .06);
+    --item-selected-bg: color-mix(in srgb, var(--accent) 30%, transparent);
+    --item-selected-border: var(--accent);
+    --item-selected-text: var(--text);
+
+    --progress-track: var(--field-bg);
+    --progress-fill: var(--accent);
+    --progress-text: var(--text);
+
+    --caption-bg: transparent;
+    --caption-hover-bg: rgb(255 255 255 / .12);
+    --caption-close-hover-bg: #c42b1c;
+    --caption-text: var(--text);
+
+    --radius-panel: 12px;
+    --radius-control: 8px;
+    --radius-item: 6px;
+    --radius-avatar: 6px;
+
+    --dialog-backdrop: rgb(0 0 0 / .45);
+    --duration: 160ms;
+    --ease-out: cubic-bezier(.2, .8, .2, 1);
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+
+  html, body { height: 100%; margin: 0; }
+  body {
+    font: var(--font-size)/1.45 var(--font);
+    color: var(--text);
+    background: var(--window-bg);
+    overflow: hidden;
+    user-select: none;
+    -webkit-font-smoothing: antialiased;
+  }
+  button, input, select { font: inherit; color: inherit; }
+  :focus-visible { outline: none; box-shadow: var(--focus-ring); }
+  /* Partes de los iconos del sprite SVG: se colorean con variables heredadas,
+     que (a diferencia de los selectores) se actualizan al cambiar de skin. */
+  .logo-fill { fill: var(--logo-fill, var(--accent)); stroke: none; }
+  .warning-fill { fill: var(--warning-fill, #ffd24a); stroke: var(--warning-edge, #000);
+                  stroke-width: 1.5; stroke-linejoin: round; }
+  .warning-mark { fill: none; stroke: var(--warning-mark, #000); stroke-width: 3; stroke-linecap: round; }
+  .icon { width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 1.6;
+          stroke-linecap: round; stroke-linejoin: round; flex: none; }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+  }
+}
+
+@layer components {
+  /* ---------- Escena decorativa detrás de la ventana (cada skin la dibuja) ---------- */
+  .scene {
+    position: fixed; inset: 0; z-index: -1;
+    overflow: hidden; pointer-events: none;
+    contain: strict;
+    & > i { position: absolute; display: block; }
+  }
+
+  /* ---------- Ventana ---------- */
+  .window {
+    display: flex; flex-direction: column;
+    height: 100vh;
+    isolation: isolate;
+  }
+
+  /* El zoom (variable --zoom, ver app.js) escala solo el contenido: la barra
+     de título es "marco de ventana" y no cambia, como en un navegador. Nunca
+     cambia el tamaño de la ventana: si el contenido no cabe, se reorganiza
+     (container queries) o hace scroll. */
+  .zoomable { zoom: var(--zoom, 1); }
+
+  .titlebar {
+    display: flex; align-items: center; gap: 4px; flex: none;
+    height: var(--titlebar-height);
+    padding-inline: 12px 0;
+    background: var(--titlebar-bg);
+    & .spacer { flex: 1; align-self: stretch; }
+  }
+  .app-title {
+    display: flex; align-items: center; gap: 8px;
+    color: var(--titlebar-text);
+    font-weight: 600; letter-spacing: .04em;
+    & .logo { width: 16px; height: 16px; }
+  }
+
+  /* Botones de título (minimizar, maximizar, cerrar), al estilo de Windows */
+  .caption-btn {
+    display: grid; place-items: center;
+    width: 46px; height: 100%;
+    padding: 0; border: 0; border-radius: 0;
+    color: var(--caption-text); background: var(--caption-bg);
+    transition: background-color var(--duration) var(--ease-out);
+    & .icon { font-size: 12px; }
+    &:hover { background: var(--caption-hover-bg); }
+    &.close:hover { background: var(--caption-close-hover-bg); color: #fff; }
+  }
+
+  .zoom-control {
+    display: flex; align-items: center; gap: 2px; margin-right: 6px;
+    & .zoom-level { min-width: 52px; font-variant-numeric: tabular-nums; }
+  }
+  .btn.compact {
+    min-height: 24px; padding: 0 8px; font-size: 12px;
+    &.icon-only { width: 26px; padding: 0; & .icon { font-size: 14px; } }
+  }
+
+  .skin-select {
+    height: 24px; padding: 0 8px; margin-right: 8px;
+    color: var(--control-text); background: var(--control-bg);
+    border: 1px solid var(--control-border); border-radius: var(--radius-control);
+    & option { background: var(--window-bg); color: var(--text); }
+  }
+
+  /* ---------- Controles ---------- */
+  .btn {
+    position: relative;
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    min-height: 32px; padding: 0 16px;
+    color: var(--control-text); background: var(--control-bg);
+    border: 1px solid var(--control-border); border-radius: var(--radius-control);
+    white-space: nowrap;
+    transition: background-color var(--duration) var(--ease-out),
+                border-color var(--duration) var(--ease-out),
+                box-shadow var(--duration) var(--ease-out),
+                transform 80ms var(--ease-out);
+    &:hover:not(:disabled) { background: var(--control-hover-bg); }
+    &:active:not(:disabled), &[aria-pressed="true"] { background: var(--control-active-bg); }
+    &:active:not(:disabled) { transform: translateY(1px); }
+    &:disabled { color: var(--control-disabled-text); opacity: .6; }
+    &.icon-only { width: 32px; padding: 0; flex: none; }
+    &.danger { --accent: var(--danger); }
+  }
+
+  .field {
+    width: 100%; min-height: 32px; padding: 0 10px;
+    color: var(--control-text); background: var(--field-bg);
+    border: 1px solid var(--field-border); border-radius: var(--radius-control);
+    user-select: text;
+    transition: border-color var(--duration), box-shadow var(--duration);
+    &::placeholder { color: var(--text-muted); }
+    &:focus-visible { border-color: var(--accent); }
+  }
+  .label { color: var(--text); }
+
+  .panel {
+    display: flex; flex-direction: column; gap: 8px;
+    padding: 12px; min-height: 0;
+    background: var(--surface);
+    border: 1px solid var(--surface-border); border-radius: var(--radius-panel);
+    box-shadow: var(--surface-shadow);
+    backdrop-filter: var(--surface-blur);
+  }
+  .section-title { margin: 0; font-size: 14px; font-weight: 600; color: var(--accent); }
+  .loading { min-height: 18px; color: var(--text-muted); font-size: 12px; }
+
+  /* ---------- Listas ---------- */
+  .list {
+    list-style: none; margin: 0; padding: 4px;
+    background: var(--list-bg);
+    border: 1px solid var(--field-border); border-radius: var(--radius-control);
+    overflow: hidden auto; min-height: 0;
+    scrollbar-gutter: stable;
+  }
+  .item {
+    display: flex; align-items: center; gap: 10px;
+    min-height: 36px; padding: 4px 8px; margin-bottom: 2px;
+    border: 1px solid transparent; border-radius: var(--radius-item);
+    overflow-wrap: anywhere;
+    transition: background-color var(--duration) var(--ease-out);
+    &:hover { background: var(--item-hover-bg); }
+    &[aria-selected="true"] {
+      color: var(--item-selected-text); font-weight: 600;
+      background: var(--item-selected-bg); border-color: var(--item-selected-border);
+    }
+    &.notice { color: var(--text-muted); font-style: italic; &:hover { background: none; } }
+  }
+
+  /* ---------- Avatares: 1 imagen, o un icono de grupo de 2 a 4 ---------- */
+  .avatar {
+    position: relative; flex: none;
+    width: 28px; height: 28px;
+    display: grid; place-items: center;
+    font-weight: 700; font-size: 12px;
+    color: var(--accent); background: var(--field-bg);
+    border-radius: var(--radius-avatar);
+    overflow: hidden;
+    &.large { width: 32px; height: 32px; }
+    & img { position: absolute; width: 100%; height: 100%; object-fit: cover; }
+    &.n2 img { width: 66%; height: 66%; border-radius: 50%; }
+    &.n2 img:nth-child(1) { left: 0; top: 0; }
+    &.n2 img:nth-child(2) { right: 0; bottom: 0; outline: 2px solid var(--window-bg); }
+    &:is(.n3, .n4) img { width: 50%; height: 50%; }
+    &.n3 img:nth-child(1) { left: 0; top: 0; height: 100%; }
+    &:is(.n3, .n4) img:nth-child(2) { right: 0; top: 0; }
+    &.n3 img:nth-child(3), &.n4 img:nth-child(4) { right: 0; bottom: 0; }
+    &.n4 img:nth-child(1) { left: 0; top: 0; }
+    &.n4 img:nth-child(3) { left: 0; bottom: 0; }
+  }
+
+  /* ---------- Barra de progreso ---------- */
+  .progress {
+    position: relative; height: 26px;
+    background: var(--progress-track);
+    border: 1px solid var(--field-border); border-radius: var(--radius-control);
+    overflow: hidden;
+  }
+  .progress-fill {
+    position: absolute; inset: 0;
+    background: var(--progress-fill);
+    clip-path: inset(0 calc(100% - var(--progress) * 100%) 0 0 round var(--radius-control));
+    transition: --progress 300ms var(--ease-out);
+  }
+  .progress-label {
+    position: absolute; inset: 0; display: grid; place-items: center;
+    color: var(--progress-text); font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* ---------- Scrollbars ---------- */
+  .scroll::-webkit-scrollbar { width: 10px; }
+  .scroll::-webkit-scrollbar-track { background: transparent; }
+  .scroll::-webkit-scrollbar-thumb {
+    background: color-mix(in srgb, var(--text) 25%, transparent);
+    border: 2px solid transparent; background-clip: padding-box; border-radius: 10px;
+  }
+  .scroll::-webkit-scrollbar-thumb:hover { background-color: color-mix(in srgb, var(--accent) 70%, transparent); }
+
+  /* ---------- Login ---------- */
+  .login { flex: 1; min-height: 0; overflow: auto; }
+  .login-content {
+    display: flex; flex-direction: column; gap: 10px; padding: 16px;
+    & p { margin: 0; }
+  }
+  .row { display: flex; gap: 8px; & > .btn:not(.icon-only) { flex: 1; } }
+  .token-list { max-height: 220px; & .item { cursor: pointer; } }
+
+  /* ---------- Ventana principal ---------- */
+  .main {
+    flex: 1; min-height: 0;
+    overflow: auto;
+    container: main / inline-size;
+  }
+  .main-layout {
+    display: grid; grid-template-columns: minmax(300px, 2fr) 3fr; gap: 14px;
+    height: 100%; min-height: 480px;   /* por debajo, scroll en vez de aplastar las listas */
+    padding: 14px;
+  }
+  /* Con mucho zoom la ventana "se queda estrecha": las columnas se apilan */
+  @container main (max-width: 720px) {
+    .main-layout {
+      grid-template-columns: 1fr;
+      grid-template-rows: minmax(340px, auto) minmax(420px, auto);
+      height: auto;
+    }
+  }
+  .channels .list { flex: 1; }
+  .header-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .side { display: flex; flex-direction: column; gap: 14px; min-height: 0; }
+  .actions { flex-direction: row; flex-wrap: wrap; gap: 10px; & .btn { flex: 1 1 auto; } }
+  .log-panel {
+    flex: 1;
+    & .list { flex: 1; user-select: text; font-family: "Cascadia Mono", Consolas, monospace; font-size: 12px; }
+    & .item { min-height: 0; padding: 2px 8px; margin: 0; white-space: pre-wrap; &:hover { background: none; } }
+  }
+
+  /* Bordes invisibles para redimensionar la ventana sin marco */
+  .resize {
+    position: fixed; z-index: 10;
+    &.n, &.s { inset-inline: 6px; height: 5px; cursor: ns-resize; }
+    &.e, &.w { inset-block: 6px; width: 5px; cursor: ew-resize; }
+    &.n { top: 0; } &.s { bottom: 0; } &.e { right: 0; } &.w { left: 0; }
+    &:is(.ne, .nw, .se, .sw) { width: 8px; height: 8px; }
+    &.ne { top: 0; right: 0; cursor: nesw-resize; } &.sw { bottom: 0; left: 0; cursor: nesw-resize; }
+    &.nw { top: 0; left: 0; cursor: nwse-resize; } &.se { bottom: 0; right: 0; cursor: nwse-resize; }
+  }
+  body:is([data-view="login"], .maximized) .resize { display: none; }
+
+  /* ---------- Diálogo (elemento <dialog> nativo, modal de verdad) ---------- */
+  .dialog {
+    width: 380px; max-width: calc((100vw - 24px) / var(--zoom, 1));
+    padding: 0;
+    color: var(--text); background: var(--window-bg);
+    border: 1px solid var(--surface-border); border-radius: var(--radius-panel);
+    box-shadow: 0 18px 50px rgb(0 0 0 / .5);
+    overflow: hidden;
+    &::backdrop { background: var(--dialog-backdrop); backdrop-filter: blur(2px); }
+    &[open] { animation: dialog-in 180ms var(--ease-out); }
+    & .titlebar { --titlebar-height: 32px; }
+  }
+  .dialog-title { flex: 1; color: var(--titlebar-text); font-weight: 600; }
+  .dialog-body { display: flex; gap: 14px; padding: 18px; }
+  .dialog-icon { width: 32px; height: 32px; flex: none; }
+  .dialog-message { margin: 0; flex: 1; white-space: pre-wrap; text-wrap: pretty; }
+  .dialog-buttons {
+    display: flex; justify-content: flex-end; gap: 8px; padding: 0 18px 18px;
+    & .btn { min-width: 84px; }
+  }
+
+  @keyframes dialog-in {
+    from { opacity: 0; transform: translateY(8px) scale(.98); }
+  }
+}

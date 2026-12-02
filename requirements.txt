@@ -1,4 +1,4 @@
-PyQt6
+pywebview
 pycryptodome
 aiohttp
 pywin32

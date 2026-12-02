@@ -1,0 +1,110 @@
+/* Glassmorphism: manchas de color vivo que flotan despacio detrás de paneles
+   de cristal esmerilado (backdrop-filter real), bordes finos de luz y texto
+   blanco. El fondo es oscuro-saturado para que el texto mantenga el contraste. */
+@layer skin {
+  [data-skin="glass"] {
+    color-scheme: dark;
+    --font: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+    --text: #ffffff;
+    --text-muted: rgb(255 255 255 / .72);
+    --accent: #ffffff;
+    --danger: #fb7185;
+    --window-bg: #2a1466;
+    --focus-ring: 0 0 0 2px rgb(255 255 255 / .9);
+
+    --radius-panel: 22px;
+    --radius-control: 14px;
+    --radius-item: 12px;
+    --radius-avatar: 10px;
+
+    --glass-fill: rgb(255 255 255 / .12);
+    --glass-fill-strong: rgb(255 255 255 / .22);
+    --glass-edge: rgb(255 255 255 / .32);
+    --glass-highlight: inset 0 1px 0 rgb(255 255 255 / .45), inset 0 -1px 0 rgb(255 255 255 / .06);
+
+    --surface: var(--glass-fill);
+    --surface-border: var(--glass-edge);
+    --surface-blur: blur(22px) saturate(180%);
+    --surface-shadow: var(--glass-highlight), 0 10px 40px rgb(15 5 50 / .35);
+    --control-bg: rgb(255 255 255 / .14);
+    --control-hover-bg: rgb(255 255 255 / .26);
+    --control-active-bg: rgb(255 255 255 / .1);
+    --control-border: rgb(255 255 255 / .35);
+    --field-bg: rgb(255 255 255 / .1);
+    --field-border: rgb(255 255 255 / .28);
+    --list-bg: rgb(255 255 255 / .06);
+    --item-hover-bg: rgb(255 255 255 / .12);
+    --item-selected-bg: rgb(255 255 255 / .26);
+    --item-selected-border: rgb(255 255 255 / .6);
+    --progress-track: rgb(255 255 255 / .1);
+    --caption-hover-bg: rgb(255 255 255 / .18);
+    --caption-close-hover-bg: rgb(244 63 94 / .85);
+    --titlebar-bg: rgb(255 255 255 / .06);
+    --titlebar-text: #ffffff;
+    --dialog-backdrop: rgb(20 6 60 / .35);
+
+    background: radial-gradient(120% 120% at 0% 0%, #3b1d8f, #1e0b4d 60%, #0c1c4d);
+
+    & .window { background: transparent; }
+    & .titlebar {
+      backdrop-filter: blur(20px) saturate(180%);
+      border-bottom: 1px solid rgb(255 255 255 / .14);
+    }
+    & .app-title { font-weight: 600; letter-spacing: .02em; }
+    --logo-fill: rgb(255 255 255 / .9);
+    & .logo { stroke: #3b1d8f; }
+    & .caption-btn { border-radius: 10px; width: 40px; height: 28px; align-self: center; }
+
+    & .btn {
+      backdrop-filter: blur(12px);
+      box-shadow: var(--glass-highlight), 0 4px 14px rgb(15 5 50 / .25);
+      font-weight: 600;
+      &:hover:not(:disabled) { box-shadow: var(--glass-highlight), 0 6px 20px rgb(15 5 50 / .35); }
+      &.primary { color: #3b1d8f; background: rgb(255 255 255 / .92); }
+      &.primary:hover:not(:disabled) { background: #ffffff; }
+      &.danger { background: rgb(244 63 94 / .28); border-color: rgb(253 164 175 / .55); }
+      &.danger:hover:not(:disabled) { background: rgb(244 63 94 / .45); }
+    }
+    & .field { backdrop-filter: blur(10px); box-shadow: inset 0 1px 2px rgb(0 0 0 / .15); }
+    & .skin-select { backdrop-filter: blur(10px); & option { background: #2a1466; } }
+    & .section-title { color: #ffffff; letter-spacing: .02em; }
+    & .item[aria-selected="true"] { box-shadow: var(--glass-highlight); backdrop-filter: blur(8px); }
+    & .avatar { box-shadow: 0 0 0 1px rgb(255 255 255 / .35); }
+
+    /* Progreso con degradado vivo y un destello que lo recorre */
+    & .progress-fill {
+      background: linear-gradient(90deg, #a78bfa, #f472b6, #22d3ee, #a78bfa);
+      background-size: 300% 100%;
+      animation: glass-shimmer 3s linear infinite;
+      box-shadow: 0 0 18px rgb(244 114 182 / .6);
+    }
+    & .progress-label { text-shadow: 0 1px 3px rgb(0 0 0 / .45); }
+
+    & .dialog {
+      background: rgb(255 255 255 / .14);
+      backdrop-filter: blur(28px) saturate(180%);
+      box-shadow: var(--glass-highlight), 0 24px 70px rgb(10 3 40 / .55);
+    }
+    --warning-fill: rgb(255 255 255 / .92); --warning-edge: transparent; --warning-mark: #be123c;
+
+    /* Malla de color: manchas grandes y desenfocadas que derivan lentamente */
+    & .scene > i {
+      width: 55vmax; aspect-ratio: 1; border-radius: 50%;
+      filter: blur(70px);
+      opacity: .85;
+      animation: glass-drift 22s ease-in-out infinite alternate;
+    }
+    & .scene > i:nth-child(1) { background: #9333ea; left: -15vmax; top: -20vmax; }
+    & .scene > i:nth-child(2) { background: #db2777; right: -20vmax; top: -10vmax; animation-delay: -6s; animation-duration: 26s; }
+    & .scene > i:nth-child(3) { background: #0891b2; left: 10vmax; bottom: -30vmax; animation-delay: -12s; animation-duration: 30s; }
+    & .scene > i:nth-child(4) { background: #4f46e5; right: -10vmax; bottom: -25vmax; animation-delay: -3s; }
+    & .scene > i:nth-child(n + 5) { display: none; }
+  }
+
+  @keyframes glass-drift {
+    from { translate: 0 0; scale: 1; }
+    50%  { translate: 8vmax -6vmax; scale: 1.15; }
+    to   { translate: -6vmax 5vmax; scale: .9; }
+  }
+  @keyframes glass-shimmer { to { background-position: 300% 0; } }
+}

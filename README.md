@@ -67,7 +67,7 @@ No hay **ningún** servidor de terceros, ni telemetría, ni analítica, ni "phon
 
 No hace falta confiar a ciegas. Puedes comprobar todo esto:
 
-1. **Lee el código.** Es Python plano, sin ofuscar, en tres archivos: `main.pyw`, `login.py` y `app_core.py`.
+1. **Lee el código.** Es Python plano, sin ofuscar, repartido en módulos claros: `main.pyw` (arranque), `login.py` (ventana de login), `main_window.py` (ventana principal), `core.py` (red y borrado), `widgets.py` (componentes de UI) y `style.py` (estilo).
 2. **Comprueba los destinos de red** (debe salir solo `discord.com` y `cdn.discordapp.com`):
    ```powershell
    Select-String -Path *.py,*.pyw -Pattern "https?://" | ForEach-Object { $_.Matches.Value } | Sort-Object -Unique
@@ -167,16 +167,18 @@ El resultado queda en `dist/Discord Evil.exe`.
 
 ## 🎚️ Ajustes de velocidad
 
-Si quieres ir más rápido o más conservador, edita estas constantes en la clase `DiscordWorker` dentro de `app_core.py`:
+El borrado va sin espera entre mensajes y solo frena cuando Discord lo pide:
+espera lo que indican sus cabeceras `X-RateLimit` cuando el límite del canal se
+agota, y lo que marca un `429` (o `Retry-After`) cuando aún así salta un límite.
+
+Si quieres ir más conservador, edita esta constante en la clase `DiscordWorker`
+dentro de `core.py`:
 
 | Constante      | Valor por defecto | Qué hace                                             |
 |----------------|-------------------|------------------------------------------------------|
-| `MIN_DELAY`    | `0.25`            | Ritmo más rápido permitido entre borrados (segundos) |
-| `START_DELAY`  | `0.5`             | Ritmo inicial                                        |
-| `MAX_DELAY`    | `6.0`             | Ritmo más lento tras varios límites (429) seguidos   |
 | `PARALLEL_DMS` | `3`               | DMs borrados a la vez en "Borrar todo"               |
 
-> Cuanto más rápido vayas, más avisos de **límite de Discord** verás y más riesgo hay de que marquen la cuenta. Si ves muchos "límite" seguidos, **sube `MIN_DELAY`** o **baja `PARALLEL_DMS`**.
+> Cuanto más rápido vayas, más avisos de **límite de Discord** verás y más riesgo hay de que marquen la cuenta. Si ves muchos "límite" seguidos, **baja `PARALLEL_DMS`**.
 
 ---
 
@@ -210,7 +212,7 @@ Si quieres ir más rápido o más conservador, edita estas constantes en la clas
 
 ### Muchos mensajes de "límite de Discord" / va lento
 - Es el comportamiento normal: la app frena sola para respetar a Discord.
-- Para reducirlos, **sube `MIN_DELAY`** o **baja `PARALLEL_DMS`** (ver [Ajustes de velocidad](#-ajustes-de-velocidad)).
+- Para reducirlos, **baja `PARALLEL_DMS`** (ver [Ajustes de velocidad](#-ajustes-de-velocidad)).
 
 ### "Discord está indexando este servidor/chat..."
 - Discord aún no tiene indexados los mensajes de ese chat. La app **espera y reintenta sola**; solo tienes que darle tiempo (más probable en servidores nuevos o muy grandes).

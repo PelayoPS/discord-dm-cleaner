@@ -6,8 +6,10 @@ from PyQt6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, QLineEdi
 from PyQt6.QtCore import Qt, QThread, pyqtSignal
 from PyQt6.QtGui import QPixmap, QImage
 
-from app_core import (DiscordMessageManager, get_discord_token, glass_titlebar_button,
-                      HTTP_TIMEOUT, show_info_dialog)
+from core import get_discord_token, HTTP_TIMEOUT
+from main_window import DiscordMessageManager
+from style import glass_titlebar_button, GLASS_OUTER_FRAME_QSS, GLASS_TITLE_BAR_QSS
+from widgets import show_info_dialog
 
 TOKEN_ROLE = Qt.ItemDataRole.UserRole
 
@@ -110,14 +112,7 @@ class LoginWindow(QWidget):
         self.outer_frame = QFrame(self)
         self.outer_frame.setObjectName("outerFrame")
         self.outer_frame.setFixedWidth(374)   # ancho fijo; el alto lo ajusta el layout
-        self.outer_frame.setStyleSheet("""
-            QFrame#outerFrame {
-                border: 1px solid #2ad17f;
-                border-radius: 14px;
-                background: qlineargradient(x1:0, y1:0, x2:0.3, y2:1,
-                    stop:0 #0d241a, stop:0.5 #071510, stop:1 #030806);
-            }
-        """)
+        self.outer_frame.setStyleSheet(GLASS_OUTER_FRAME_QSS)
         self.outer_layout = QVBoxLayout(self.outer_frame)
         self.outer_layout.setSpacing(0)
         self.outer_layout.setContentsMargins(3, 3, 3, 3)
@@ -125,12 +120,7 @@ class LoginWindow(QWidget):
         # Barra de título: cristal oscuro con texto neón
         self.title_bar = QWidget()
         self.title_bar.setFixedHeight(28)
-        self.title_bar.setStyleSheet("""
-            background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
-                stop:0 rgba(26,62,47,0.9), stop:1 rgba(8,22,17,0.9));
-            border-top-left-radius: 12px;
-            border-top-right-radius: 12px;
-        """)
+        self.title_bar.setStyleSheet(GLASS_TITLE_BAR_QSS)
         title_bar_layout = QHBoxLayout(self.title_bar)
         title_bar_layout.setContentsMargins(10, 0, 4, 0)
         title_bar_layout.setSpacing(3)

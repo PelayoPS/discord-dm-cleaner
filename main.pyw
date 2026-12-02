@@ -1,7 +1,7 @@
 import gc
 import sys
 from PyQt6.QtWidgets import QApplication
-from app_core import APP_STYLE
+from style import APP_STYLE
 from login import LoginWindow
 
 

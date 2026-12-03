@@ -7,11 +7,13 @@ import json
 import os
 
 # slug -> (nombre visible, familia). La familia agrupa skins que comparten
-# estructura en ui/skins/ (p. ej. los tres "aero" usan el mismo brillo glossy).
+# estructura en ui/skins/ (p. ej. los "aero" usan el mismo brillo glossy).
 SKINS = {
     "dark-aero": ("Frutiger Aero (noche)", "aero"),
     "aero-sky": ("Frutiger Aero (día)", "aero"),
+    "frutiger-night": ("Frutiger Night", "aero"),
     "frutiger-evil": ("Frutiger Evil", "aero"),
+    "frutiger-metro": ("Frutiger Metro", "metro"),
     "glass": ("Glassmorphism", "glass"),
     "win95": ("Windows 95", "win95"),
 }

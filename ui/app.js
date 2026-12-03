@@ -109,10 +109,11 @@ const windowChrome = {
     $("minimize-btn").addEventListener("click", () => api.minimize());
     $("close-btn").addEventListener("click", () => api.close());
     $("maximize-btn").addEventListener("click", () => this.toggleMaximize());
+    // Solo el doble clic en la barra en sí: dos clics rápidos en la lupa o en
+    // un botón de título no deben maximizar la ventana.
     $("titlebar").addEventListener("dblclick", (e) => {
-      if (document.body.dataset.view === "main" && e.target.closest(".pywebview-drag-region")) {
-        this.toggleMaximize();
-      }
+      const onControl = e.target.closest("button, select");
+      if (document.body.dataset.view === "main" && !onControl) this.toggleMaximize();
     });
     for (const handle of document.querySelectorAll(".resize")) {
       handle.addEventListener("pointerdown", (e) => this.startResize(e, handle.dataset.edge));
@@ -120,7 +121,11 @@ const windowChrome = {
   },
 
   async toggleMaximize() {
-    const maximized = await api.toggle_maximize();
+    this.showMaximized(await api.toggle_maximize());
+  },
+
+  /** Maximizada no se redimensiona por los bordes (body.maximized los oculta). */
+  showMaximized(maximized) {
     const button = $("maximize-btn");
     const label = maximized ? "Restaurar" : "Maximizar";
     document.body.classList.toggle("maximized", maximized);
@@ -347,8 +352,13 @@ const login = {
     $("reload-accounts-btn").disabled = true;
     windowSize.fitLogin();
     try {
-      this.renderAccounts(await api.find_accounts());
-      this.loaded = true;
+      const result = await api.find_accounts();
+      if (result.error) {
+        $("account-list").replaceChildren(noticeItem(result.error));
+      } else {
+        this.renderAccounts(result.accounts);
+        this.loaded = true;
+      }
     } finally {
       this.loading = false;
       $("reload-accounts-btn").disabled = false;
@@ -406,7 +416,7 @@ const channelList = {
       li.append(avatarElement(item.avatars, item.name), el("span", "", item.name));
       return li;
     }));
-    this.filter($("search-input").value);
+    this.filterRows($("search-input").value);
   },
 
   clear() {
@@ -432,7 +442,7 @@ const channelList = {
         this.setSelection(this.visibleRows());
       }
     });
-    $("search-input").addEventListener("input", (e) => this.filter(e.target.value));
+    $("search-input").addEventListener("input", (e) => this.search(e.target.value));
   },
 
   onClick(row, event) {
@@ -467,14 +477,19 @@ const channelList = {
     }
   },
 
-  filter(text) {
+  /** Mostrar solo las filas cuyo nombre contiene `text`; no toca la selección. */
+  filterRows(text) {
     const needle = text.toLowerCase();
     for (const row of this.rows()) {
       row.hidden = !this.items[row.dataset.index].name.toLowerCase().includes(needle);
     }
-    // Si la búsqueda deja un solo resultado, dejarlo ya seleccionado
+  },
+
+  /** Al escribir en el buscador: filtrar y, si queda un único resultado, seleccionarlo. */
+  search(text) {
+    this.filterRows(text);
     const visible = this.visibleRows();
-    if (needle && visible.length === 1) this.setSelection(visible);
+    if (text && visible.length === 1) this.setSelection(visible);
   },
 
   /** Elementos seleccionados que siguen visibles, como {id, name}. */
@@ -632,40 +647,41 @@ const mainView = {
     this.loadedTimer = setTimeout(() => { $("loading-label").textContent = ""; }, LOADED_LABEL_MS);
   },
 
-  /** Un evento del worker de Python (ver core.py). */
-  handleEvent(event) {
-    switch (event.kind) {
-      case "list_loading":
-        this.showLoading(event.mode);
-        break;
-      case "list_ready":
-        this.listCache[event.mode] = event.items;
-        if (event.mode === this.mode) channelList.render(event.items);
-        this.showLoaded(event.mode);
-        break;
-      case "log":
-        logView.append(event.text);
-        break;
-      case "progress":
-        progress.set(event.current, event.total);
-        break;
-      case "error":
-        $("loading-label").textContent = "";
-        dialog.info("Error", event.message);
-        break;
-      case "finished":
-        this.setBusy(false);
-        break;
-    }
+  showList(mode, items) {
+    this.listCache[mode] = items;
+    if (mode === this.mode) channelList.render(items);
+    this.showLoaded(mode);
+  },
+
+  showError(message) {
+    $("loading-label").textContent = "";
+    dialog.info("Error", message);
   },
 };
+
+// ---------------------------------------------------------------------------
+// Eventos del worker de Python (ver worker.py): cada tipo va a su módulo.
+// ---------------------------------------------------------------------------
+const workerEvents = {
+  list_loading: (e) => mainView.showLoading(e.mode),
+  list_ready: (e) => mainView.showList(e.mode, e.items),
+  log: (e) => logView.append(e.text),
+  progress: (e) => progress.set(e.current, e.total),
+  error: (e) => mainView.showError(e.message),
+  finished: () => mainView.setBusy(false),
+  window_state: (e) => windowChrome.showMaximized(e.maximized),
+};
+
+function handleWorkerEvent(event) {
+  workerEvents[event.kind]?.(event);
+}
 
 // ---------------------------------------------------------------------------
 // Arranque
 // ---------------------------------------------------------------------------
 async function pollEvents() {
   try {
-    for (const event of await api.poll_events()) mainView.handleEvent(event);
+    for (const event of await api.poll_events()) handleWorkerEvent(event);
   } finally {
     setTimeout(pollEvents, POLL_INTERVAL_MS);
   }

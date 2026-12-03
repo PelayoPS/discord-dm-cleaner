@@ -1,0 +1,5 @@
+# Todo lo de la app más las herramientas de desarrollo y empaquetado.
+-r requirements.txt
+
+# Solo para generar el ejecutable (.exe) con PyInstaller; la app no lo usa.
+pyinstaller==6.22.3

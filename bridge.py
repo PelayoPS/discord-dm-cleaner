@@ -13,15 +13,17 @@ quedar accesibles desde la página.
 
 import asyncio
 import queue
+import traceback
 
 import webview
 from webview.window import FixPoint
 
 import settings
-from core import DiscordWorker, find_accounts
+from tokens import find_accounts
+from worker import DiscordWorker
 
-# Tamaños base (al 100 % de zoom). La interfaz los escala con el zoom y los
-# ajusta al área de trabajo de la pantalla; aquí solo se aplican.
+# Tamaños base de la ventana, en píxeles lógicos de pantalla. La interfaz los
+# ajusta al área de trabajo; el zoom no los cambia, solo escala el contenido.
 LOGIN_WIDTH = 374
 MAIN_MIN_SIZE = (1000, 700)     # tamaño mínimo legible de la ventana principal
 
@@ -44,7 +46,11 @@ class AppBridge:
         self._events.put({"kind": kind, **data})
 
     def _set_maximized(self, value):
+        """Windows avisa de cada cambio, también de los que no vienen de la
+        app (Win + flecha, arrastrar la ventana arriba): la interfaz necesita
+        saberlo para ocultar los bordes de redimensionar."""
         self._maximized = value
+        self._push_event("window_state", maximized=value)
 
     # ------------------------------------------------------------------
     # Estado y preferencias
@@ -80,11 +86,15 @@ class AppBridge:
     # Login
     # ------------------------------------------------------------------
     def find_accounts(self):
-        """Cuentas con sesión abierta en el Discord de este equipo."""
+        """Cuentas con sesión abierta en el Discord de este equipo.
+        Devuelve {"accounts": [...]} o {"error": "..."} si la búsqueda falló,
+        para que el login distinga "no hay cuentas" de un fallo de verdad."""
         try:
-            return asyncio.run(find_accounts())
-        except Exception:
-            return []
+            return {"accounts": asyncio.run(find_accounts())}
+        except Exception as e:
+            # La traza va a stderr para depurar; al usuario, el motivo.
+            traceback.print_exc()
+            return {"error": f"No se pudieron buscar los tokens: {e}"}
 
     def login(self, token):
         """Entrar con `token`. Devuelve un mensaje de error, o None si vale.
@@ -120,12 +130,15 @@ class AppBridge:
         self._window.minimize()
 
     def toggle_maximize(self):
-        if self._maximized:
-            self._window.restore()
-        else:
+        # maximize()/restore() disparan el evento que actualiza _maximized
+        # antes de volver: el resultado se decide antes de llamarlas.
+        maximize = not self._maximized
+        if maximize:
             self._window.maximize()
-        self._maximized = not self._maximized
-        return self._maximized
+        else:
+            self._window.restore()
+        self._set_maximized(maximize)
+        return maximize
 
     def close(self):
         self._worker.stop()

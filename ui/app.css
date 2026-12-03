@@ -266,7 +266,10 @@
     font-variant-numeric: tabular-nums;
   }
 
-  /* ---------- Scrollbars ---------- */
+  /* ---------- Scrollbars ----------
+     Todo lo que puede hacer scroll lleva la clase .scroll (listas, y también la
+     ventana principal y el login cuando el zoom no deja que quepan): así cada
+     skin dibuja un único estilo de scrollbar y nunca asoma el de Windows. */
   .scroll::-webkit-scrollbar { width: 10px; }
   .scroll::-webkit-scrollbar-track { background: transparent; }
   .scroll::-webkit-scrollbar-thumb {

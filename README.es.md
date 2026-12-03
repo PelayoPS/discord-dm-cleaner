@@ -29,7 +29,7 @@ backend Python, unidos con pywebview.
 - [Cómo funciona el borrado](#cómo-funciona-el-borrado)
 - [Skins](#skins)
 - [Zoom](#zoom)
-- [Ajustes de velocidad](#ajustes-de-velocidad)
+- [Ritmo de borrado](#ritmo-de-borrado)
 - [Crear un ejecutable (.exe)](#crear-un-ejecutable-exe)
 - [Desarrollo](#desarrollo)
 - [Resolución de problemas](#resolución-de-problemas)
@@ -60,8 +60,8 @@ tu cuenta, elige un DM o servidor y pulsa **Borrar**.
   todos a la vez. En un servidor recorre todos sus canales e hilos.
 - 📊 **Porcentaje real**: antes de borrar cuenta tus mensajes con la búsqueda
   de Discord, así la barra muestra el avance de verdad.
-- ⚡ **Rápido sin pasarse**: no espera entre mensajes salvo cuando Discord lo
-  pide, y borra en paralelo por canal.
+- 🐢 **Tú eliges el ritmo**: de "Máximo", sin pausas, a "Muy prudente", con
+  varios segundos entre borrados. Ver [Ritmo de borrado](#ritmo-de-borrado).
 - 🛑 **Detener cuando quieras**: para de forma segura tras el mensaje actual.
 - 📝 **Registro en vivo**: cada mensaje borrado, los avisos de límite y los
   errores.
@@ -73,7 +73,8 @@ tu cuenta, elige un DM o servidor y pulsa **Borrar**.
   colores. Ver [Skins](#skins).
 - 🔎 **Zoom del 80 % al 200 %**: escala el contenido sin cambiar el tamaño de
   la ventana.
-- 💾 **Recuerda tus preferencias**: el skin y el zoom, nunca el token.
+- 💾 **Recuerda tus preferencias**: el skin, el zoom y el ritmo, nunca el
+  token.
 
 ---
 
@@ -107,7 +108,8 @@ tu cuenta, elige un DM o servidor y pulsa **Borrar**.
 - **Al cerrar:** desaparece con el proceso; no queda rastro.
 
 El único fichero que escribe la app es
-`%APPDATA%\DiscordEvil\settings.json`, con el skin y el zoom elegidos.
+`%APPDATA%\DiscordEvil\settings.json`, con el skin, el zoom y el ritmo
+elegidos.
 
 ### Qué se comunica con el exterior
 
@@ -229,8 +231,12 @@ python main.pyw
 | **Recargar** | Vuelve a cargar la lista |
 | **Detener** | Para de forma segura tras el mensaje actual |
 
+Debajo de los botones, el desplegable **Ritmo de borrado** decide cuánto se
+espera entre borrados (ver [Ritmo de borrado](#ritmo-de-borrado)).
+
 En el **Registro** ves cada paso y en la **barra de progreso**, el avance
 real.
+
 
 ### Selección en la lista
 
@@ -259,14 +265,16 @@ bordes o esquinas** para redimensionar.
    principio, y se saltan los sitios donde no tienes nada.
 1. **Buscar y borrar por páginas.** Pide tus mensajes de más nuevo a más
    antiguo y los va borrando:
-   - En **DMs**, procesa varios a la vez (3 por defecto).
+   - En **DMs**, procesa varios a la vez, según el ritmo elegido.
    - En **servidores**, va de uno en uno, porque la búsqueda tiene un límite
-     estricto, y dentro de cada servidor borra en paralelo por canal, porque
-     cada canal tiene su propio límite.
-1. **Respetar a Discord.** No espera entre mensajes salvo cuando las
-   cabeceras `X-RateLimit` dicen que el límite está agotado o llega un `429`.
-   Un `429` global pausa todas las peticiones. Si Discord responde que aún
-   está indexando el chat (`202`), espera y reintenta solo.
+     estricto, y dentro de cada servidor borra en varios canales a la vez,
+     porque cada canal tiene su propio límite.
+1. **Ir al ritmo elegido.** Tras cada borrado hace la pausa del
+   [ritmo](#ritmo-de-borrado) o la que pida Discord, la que sea mayor.
+1. **Respetar a Discord.** Espera cuando las cabeceras `X-RateLimit` dicen
+   que el límite está agotado o llega un `429`. Un `429` global pausa todas
+   las peticiones. Si Discord responde que aún está indexando el chat
+   (`202`), espera y reintenta solo.
 1. **Saltar lo que no se puede borrar.** Los mensajes de sistema (llamadas,
    "se unió", fijados...) cuentan en el progreso pero no se intentan borrar.
 
@@ -421,20 +429,32 @@ columnas se apilan y aparece scroll vertical.
 
 ---
 
-## Ajustes de velocidad
+## Ritmo de borrado
 
-Si quieres ir más conservador, edita esta constante de la clase
-`DiscordWorker` en `worker.py`:
+Elige en el desplegable **Ritmo de borrado**, bajo los botones de borrar,
+cuánto riesgo quieres asumir. Debajo se explica el ritmo elegido, que se
+recuerda para la próxima vez. No se puede cambiar mientras se borra.
 
-| Constante | Por defecto | Qué hace |
-| --- | --- | --- |
-| `PARALLEL_DMS` | `3` | DMs borrados a la vez (con el doble de conexiones) |
+| Ritmo | Pausa entre borrados | DMs a la vez | Canales a la vez (servidor) |
+| --- | --- | --- | --- |
+| Máximo | Ninguna | 3 | Todos |
+| Normal (por defecto) | 0,5–1 s | 2 | 2 |
+| Prudente | 1,5–3 s | 1 | 1 |
+| Muy prudente | 4–8 s | 1 | 1 |
 
-Los servidores no dependen de esta constante: siempre van de uno en uno.
+- La pausa es **aleatoria** dentro del rango, para que los borrados no vayan
+  a intervalos exactos.
+- Si Discord pide esperar más que la pausa, se espera lo que pide Discord.
+- Los servidores siempre van **de uno en uno**, sea cual sea el ritmo.
+- "Máximo" es el comportamiento de la v2.0.0.
 
-> Cuanto más rápido vayas, más avisos de **límite de Discord** verás y más
-> riesgo hay de que marquen la cuenta. Si ves muchos "límite" seguidos,
-> **baja `PARALLEL_DMS`**.
+> Discord no publica a partir de qué ritmo marca una cuenta: los valores son
+> una **estimación** y ningún ritmo es seguro (ver el
+> [aviso legal](#aviso-legal)). Cuanto más rápido, más avisos de **límite**
+> verás y más riesgo hay. Si ves muchos "límite" seguidos, **baja el ritmo**.
+
+Los ritmos están en `PACES` dentro de `settings.py`; cada uno es un `Pace`
+de `worker.py` con la pausa mínima y máxima y los DMs y canales a la vez.
 
 ---
 
@@ -467,7 +487,7 @@ ui/ (HTML, CSS, JS)
 bridge.py ─────────────────────────────── cola de eventos
    │                                           ▲
    ├─► tokens.py    (DPAPI + AES-GCM, local)   │  emit(kind, ...)
-   ├─► settings.py  (skin y zoom)              │
+   ├─► settings.py  (skin, zoom y ritmo)       │
    └─► worker.py ──────────────────────────────┘
           │
           ▼
@@ -481,7 +501,7 @@ bridge.py ───────────────────────�
 | `worker.py` | Tareas en segundo plano: listar, contar, borrar y progreso |
 | `discord_api.py` | Peticiones a Discord, reintentos y límites; solo red |
 | `tokens.py` | Busca y descifra tokens; único que usa librerías de Windows |
-| `settings.py` | Skins disponibles y preferencias (skin y zoom) |
+| `settings.py` | Skins, ritmos y preferencias (skin, zoom y ritmo) |
 | `ui/app.js` | Interfaz: login, lista, selección, zoom y diálogos |
 | `ui/app.css` | Estructura y componentes; tokens de diseño por defecto |
 | `ui/skins/` | Un CSS por skin o familia |
@@ -534,11 +554,12 @@ discord-dm-cleaner/
 Ninguno necesita red ni ventana:
 
 - `test_pure.py`: funciones puras. IDs de Discord, nombres y avatares de DMs
-  y grupos, resultados de la búsqueda, avatares por defecto, niveles de zoom
-  y descifrado AES de tokens.
+  y grupos, resultados de la búsqueda, avatares por defecto, niveles de zoom,
+  ritmos de borrado y descifrado AES de tokens.
 - `test_borrado.py`: el bucle de borrado con una API de Discord falsa.
   Páginas, mensajes de sistema, borrados fallidos, esperas por límite,
-  ajuste del total, Detener y borrado por canal en servidores.
+  pausas del ritmo, ajuste del total, Detener y borrado por canal en
+  servidores, con su tope de canales a la vez.
 
 Con las dependencias instaladas, desde la raíz del proyecto:
 
@@ -645,8 +666,9 @@ Si ves `ModuleNotFoundError: No module named 'Crypto'`:
 ### Muchos avisos de límite o va lento
 
 - Es el comportamiento normal: la app frena sola para respetar a Discord.
-- Para reducirlos, **baja `PARALLEL_DMS`** (ver
-  [Ajustes de velocidad](#ajustes-de-velocidad)).
+- Para reducirlos, **elige un ritmo más lento** (ver
+  [Ritmo de borrado](#ritmo-de-borrado)).
+
 
 ### Discord está indexando el chat
 

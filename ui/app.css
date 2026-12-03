@@ -311,6 +311,16 @@
   .header-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   .side { display: flex; flex-direction: column; gap: 14px; min-height: 0; }
   .actions { flex-flow: row wrap; gap: 10px; & .btn { flex: 1 1 auto; } }
+  .pace-row {
+    display: flex; align-items: center; gap: 10px;
+    & .label { white-space: nowrap; }
+    & .field { flex: 1; width: auto; }
+  }
+  select.field {
+    &:disabled { opacity: .6; }
+    & option { background: var(--window-bg); color: var(--text); }
+  }
+  .hint { margin: 0; color: var(--text-muted); font-size: 12px; }
   .log-panel {
     flex: 1;
     & .list { flex: 1; user-select: text; font-family: "Cascadia Mono", Consolas, monospace; font-size: 12px; }

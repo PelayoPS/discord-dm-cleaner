@@ -12,7 +12,7 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from worker import DiscordWorker
+from worker import DiscordWorker, Pace, _gather_limited
 
 SYSTEM_MESSAGE = 3   # tipo de mensaje de sistema (p. ej. "se unió"): no se borra
 
@@ -91,6 +91,23 @@ class TestBorradoEnDm(DeletionTestCase):
         self.run_deletion(api, expected_total=1)
         self.assertEqual(api.sleeps, [1.5])
 
+    def test_sin_pausa_no_espera(self):
+        api = FakeApi([(2, [_message("2"), _message("1")])])
+        self.run_deletion(api, expected_total=2)
+        self.assertEqual(api.sleeps, [])
+
+    def test_hace_la_pausa_del_ritmo_tras_cada_borrado(self):
+        self.worker._pace = Pace(min_pause=2, max_pause=2)
+        api = FakeApi([(2, [_message("2"), _message("1")])])
+        self.run_deletion(api, expected_total=2)
+        self.assertEqual(api.sleeps, [2, 2])
+
+    def test_espera_lo_mayor_entre_el_ritmo_y_discord(self):
+        self.worker._pace = Pace(min_pause=1, max_pause=1)
+        api = FakeApi([(1, [_message("1")])], wait=2.5)
+        self.run_deletion(api, expected_total=1)
+        self.assertEqual(api.sleeps, [2.5])
+
     def test_si_la_busqueda_conto_de_mas_ajusta_el_total(self):
         api = FakeApi([(10, [_message("2"), _message("1")])])
         self.run_deletion(api, expected_total=10)
@@ -122,6 +139,43 @@ class TestBorradoEnServidor(DeletionTestCase):
         self.assertEqual(deleted, 4)
         self.assertCountEqual(api.deleted, [("a", "4"), ("a", "2"), ("b", "3"), ("b", "1")])
         self.assertEqual(self.last_progress(), (4, 4))
+
+    def max_channels_at_once(self, parallel_channels):
+        """Cuántos canales llegan a borrar a la vez con ese tope."""
+        self.worker._pace = Pace(parallel_channels=parallel_channels)
+        page = [_message(str(i), channel) for i, channel in enumerate("abcabc")]
+        api = FakeApi([(6, page)])
+        busy, peak = set(), 0
+        original_delete = api.delete_message
+
+        async def delete_slowly(channel_id, message_id):
+            nonlocal peak
+            busy.add(channel_id)
+            peak = max(peak, len(busy))
+            await asyncio.sleep(0)      # cede el turno a los otros canales
+            busy.discard(channel_id)
+            return await original_delete(channel_id, message_id)
+
+        api.delete_message = delete_slowly
+        self.run_deletion(api, expected_total=6, group_by_channel=True)
+        self.assertEqual(len(api.deleted), 6)
+        return peak
+
+    def test_sin_tope_borra_en_todos_los_canales_a_la_vez(self):
+        self.assertEqual(self.max_channels_at_once(None), 3)
+
+    def test_respeta_el_tope_de_canales_a_la_vez(self):
+        self.assertEqual(self.max_channels_at_once(1), 1)
+        self.assertEqual(self.max_channels_at_once(2), 2)
+
+
+class TestGatherLimited(unittest.TestCase):
+    def test_devuelve_los_resultados_en_orden(self):
+        async def double(n):
+            return n * 2
+
+        results = asyncio.run(_gather_limited([double(n) for n in range(5)], 2))
+        self.assertEqual(results, [0, 2, 4, 6, 8])
 
 
 if __name__ == "__main__":

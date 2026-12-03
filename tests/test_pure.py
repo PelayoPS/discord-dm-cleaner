@@ -17,7 +17,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import settings
 import tokens
 from discord_api import DiscordApi, default_avatar_url
-from worker import _dm_avatars, _dm_name, _snowflake
+from worker import Pace, _dm_avatars, _dm_name, _snowflake
 
 _extract_hits = DiscordApi._extract_hits
 
@@ -116,6 +116,35 @@ class TestNearestZoom(unittest.TestCase):
 
     def test_no_numerico_es_el_por_defecto(self):
         self.assertEqual(settings._nearest_zoom("abc"), settings.DEFAULT_ZOOM)
+
+
+class TestPaces(unittest.TestCase):
+    def test_ritmo_conocido(self):
+        self.assertEqual(settings.pace("careful").parallel_dms, 1)
+
+    def test_ritmo_desconocido_es_el_por_defecto(self):
+        self.assertEqual(settings.pace("turbo"), settings.pace(settings.DEFAULT_PACE))
+
+    def test_maximo_es_el_ritmo_de_la_v2(self):
+        self.assertEqual(settings.pace("max"), Pace())
+
+    def test_ritmos_de_mas_rapido_a_mas_lento(self):
+        pauses = [pace.max_pause for _name, pace in settings.PACES.values()]
+        self.assertEqual(pauses, sorted(pauses))
+
+    def test_descripcion_con_pausa(self):
+        text = settings.describe_pace(Pace(min_pause=1.5, max_pause=3, parallel_dms=1, parallel_channels=2))
+        self.assertEqual(text, "Pausa de 1,5 a 3 s entre borrados. 1 DM a la vez; "
+                               "en servidores, 2 canales a la vez.")
+
+    def test_descripcion_sin_pausa_ni_tope(self):
+        text = settings.describe_pace(Pace())
+        self.assertTrue(text.startswith("Sin pausas"))
+        self.assertIn("todos los canales", text)
+
+    def test_pausa_dentro_del_rango(self):
+        pace = Pace(min_pause=4, max_pause=8)
+        self.assertTrue(all(4 <= pace.pause() <= 8 for _ in range(100)))
 
 
 class TestDecryptToken(unittest.TestCase):

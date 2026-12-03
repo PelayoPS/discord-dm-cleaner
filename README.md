@@ -32,7 +32,7 @@ backend, glued together with pywebview.
 - [How deletion works](#how-deletion-works)
 - [Skins](#skins)
 - [Zoom](#zoom)
-- [Speed settings](#speed-settings)
+- [Deletion pace](#deletion-pace)
 - [Building an executable (.exe)](#building-an-executable-exe)
 - [Development](#development)
 - [Troubleshooting](#troubleshooting)
@@ -65,8 +65,9 @@ tokens*), double-click your account, pick a DM or server and click
   and thread.
 - 📊 **Real percentage**: before deleting, it counts your messages with
   Discord's search, so the progress bar shows real progress.
-- ⚡ **Fast without overdoing it**: it doesn't wait between messages unless
-  Discord asks it to, and deletes in parallel per channel.
+- 🐢 **You choose the pace**: from "Máximo" (*maximum*), with no pauses, to
+  "Muy prudente" (*very careful*), with several seconds between deletions.
+  See [Deletion pace](#deletion-pace).
 - 🛑 **Stop whenever you want**: stops safely after the current message.
 - 📝 **Live log**: every deleted message, rate-limit warnings and errors.
 - 🔍 **Search and multi-select**: filter the list and select with `Ctrl`,
@@ -77,7 +78,8 @@ tokens*), double-click your account, pick a DM or server and click
   See [Skins](#skins).
 - 🔎 **Zoom from 80 % to 200 %**: scales the content without resizing the
   window.
-- 💾 **Remembers your preferences**: the skin and the zoom, never the token.
+- 💾 **Remembers your preferences**: the skin, the zoom and the pace, never
+  the token.
 
 ---
 
@@ -112,7 +114,7 @@ tokens*), double-click your account, pick a DM or server and click
 - **On close:** it disappears with the process; nothing is left behind.
 
 The only file the app writes is `%APPDATA%\DiscordEvil\settings.json`, with
-the chosen skin and zoom.
+the chosen skin, zoom and pace.
 
 ### What it talks to
 
@@ -237,6 +239,10 @@ python main.pyw
 | **Recargar** (*reload*) | Reloads the list |
 | **Detener** (*stop*) | Stops safely after the current message |
 
+Below the buttons, the **Ritmo de borrado** (*deletion pace*) dropdown
+decides how long to wait between deletions (see
+[Deletion pace](#deletion-pace)).
+
 The **Registro** (*log*) shows every step and the **progress bar** shows the
 real progress.
 
@@ -266,14 +272,17 @@ The window has no Windows frame: **drag the title bar** to move it,
    start, and places where you have nothing are skipped.
 1. **Search and delete page by page.** Fetches your messages from newest to
    oldest and deletes them:
-   - In **DMs**, it handles several at once (3 by default).
+   - In **DMs**, it handles several at once, depending on the chosen pace.
    - In **servers**, it goes one at a time, because search has a strict
-     limit, and inside each server it deletes in parallel per channel,
+     limit, and inside each server it deletes in several channels at once,
      because each channel has its own limit.
-1. **Respect Discord.** It doesn't wait between messages unless the
-   `X-RateLimit` headers say the limit is used up or a `429` comes back. A
-   global `429` pauses every request. If Discord answers that it is still
-   indexing the chat (`202`), it waits and retries on its own.
+1. **Keep the chosen pace.** After each deletion it waits for the
+   [pace](#deletion-pace)'s pause or for what Discord asks, whichever is
+   longer.
+1. **Respect Discord.** It waits when the `X-RateLimit` headers say the
+   limit is used up or a `429` comes back. A global `429` pauses every
+   request. If Discord answers that it is still indexing the chat (`202`),
+   it waits and retries on its own.
 1. **Skip what can't be deleted.** System messages (calls, "joined",
    pins...) count towards progress but are not deleted.
 
@@ -426,20 +435,36 @@ columns stack and a vertical scrollbar appears.
 
 ---
 
-## Speed settings
+## Deletion pace
 
-If you want to be more conservative, edit this constant of the
-`DiscordWorker` class in `worker.py`:
+Pick how much risk you want to take in the **Ritmo de borrado** (*deletion
+pace*) dropdown, below the delete buttons. The chosen pace is explained
+underneath and remembered for next time. It can't be changed while
+deleting.
 
-| Constant | Default | What it does |
-| --- | --- | --- |
-| `PARALLEL_DMS` | `3` | DMs deleted at once (with twice as many connections) |
+| Pace | Pause between deletions | DMs at once | Channels at once (server) |
+| --- | --- | --- | --- |
+| Máximo (*maximum*) | None | 3 | All |
+| Normal (default) | 0.5–1 s | 2 | 2 |
+| Prudente (*careful*) | 1.5–3 s | 1 | 1 |
+| Muy prudente (*very careful*) | 4–8 s | 1 | 1 |
 
-Servers don't depend on this constant: they always go one at a time.
+- The pause is **random** within the range, so deletions don't happen at
+  exact intervals.
+- If Discord asks to wait longer than the pause, it waits as long as
+  Discord asks.
+- Servers always go **one at a time**, whatever the pace.
+- "Máximo" is how v2.0.0 behaved.
 
-> The faster you go, the more **Discord rate-limit** warnings you'll see and
-> the higher the risk of your account being flagged. If you see many
-> "límite" (*limit*) messages in a row, **lower `PARALLEL_DMS`**.
+> Discord doesn't publish at what pace it flags an account: these values are
+> an **estimate** and no pace is safe (see the
+> [legal notice](#legal-notice)). The faster you go, the more **rate-limit**
+> warnings you'll see and the higher the risk. If you see many "límite"
+> (*limit*) messages in a row, **pick a slower pace**.
+
+The paces live in `PACES` inside `settings.py`; each one is a `Pace` from
+`worker.py` with the minimum and maximum pause and the DMs and channels at
+once.
 
 ---
 
@@ -472,7 +497,7 @@ ui/ (HTML, CSS, JS)
 bridge.py ─────────────────────────────── event queue
    │                                           ▲
    ├─► tokens.py    (DPAPI + AES-GCM, local)   │  emit(kind, ...)
-   ├─► settings.py  (skin and zoom)            │
+   ├─► settings.py  (skin, zoom and pace)      │
    └─► worker.py ──────────────────────────────┘
           │
           ▼
@@ -486,7 +511,7 @@ bridge.py ───────────────────────�
 | `worker.py` | Background tasks: listing, counting, deleting and progress |
 | `discord_api.py` | Discord requests, retries and rate limits; network only |
 | `tokens.py` | Finds and decrypts tokens; sole user of Windows libraries |
-| `settings.py` | Available skins and preferences (skin and zoom) |
+| `settings.py` | Skins, paces and preferences (skin, zoom and pace) |
 | `ui/app.js` | Interface: login, list, selection, zoom and dialogs |
 | `ui/app.css` | Layout and components; default design tokens |
 | `ui/skins/` | One CSS file per skin or family |
@@ -540,11 +565,12 @@ discord-dm-cleaner/
 None of them need the network or a window:
 
 - `test_pure.py`: pure functions. Discord IDs, DM and group chat names and
-  avatars, search results, default avatars, zoom levels and AES token
-  decryption.
+  avatars, search results, default avatars, zoom levels, deletion paces and
+  AES token decryption.
 - `test_borrado.py`: the deletion loop against a fake Discord API. Pages,
-  system messages, failed deletions, rate-limit waits, total adjustment,
-  Stop and per-channel deletion in servers.
+  system messages, failed deletions, rate-limit waits, pace pauses, total
+  adjustment, Stop and per-channel deletion in servers, with its cap on
+  channels at once.
 
 With the dependencies installed, from the project root:
 
@@ -651,8 +677,9 @@ If you see `ModuleNotFoundError: No module named 'Crypto'`:
 ### Many rate-limit warnings or it's slow
 
 - That's expected: the app slows down on its own to respect Discord.
-- To reduce them, **lower `PARALLEL_DMS`** (see
-  [Speed settings](#speed-settings)).
+- To reduce them, **pick a slower pace** (see
+  [Deletion pace](#deletion-pace)).
+
 
 ### Discord is indexing the chat
 

@@ -56,13 +56,17 @@ class AppBridge:
     # Estado y preferencias
     # ------------------------------------------------------------------
     def get_preferences(self):
-        """Todo lo que la interfaz necesita para arrancar: skins, zoom y tamaños."""
+        """Todo lo que la interfaz necesita para arrancar: skins, zoom, ritmos
+        de borrado y tamaños."""
         return {
             "skin": settings.load_skin(),
             "skins": [{"slug": slug, "name": name, "family": family}
                       for slug, (name, family) in settings.SKINS.items()],
             "zoom": settings.load_zoom(),
             "zoom_levels": list(settings.ZOOM_LEVELS),
+            "pace": settings.load_pace(),
+            "paces": [{"slug": slug, "name": name, "description": settings.describe_pace(pace)}
+                      for slug, (name, pace) in settings.PACES.items()],
             "login_width": LOGIN_WIDTH,
             "main_min_size": list(MAIN_MIN_SIZE),
         }
@@ -72,6 +76,9 @@ class AppBridge:
 
     def set_zoom(self, zoom):
         return settings.save_zoom(zoom)
+
+    def set_pace(self, slug):
+        return settings.save_pace(slug)
 
     def poll_events(self):
         """Eventos pendientes del worker, en orden de llegada."""
@@ -114,11 +121,16 @@ class AppBridge:
         return self._worker.start(mode)
 
     def delete(self, mode, channels):
-        """Borrar tus mensajes en `channels` (lista de {id, name})."""
-        return self._worker.start(mode, channels=channels)
+        """Borrar tus mensajes en `channels` (lista de {id, name}) al ritmo guardado."""
+        return self._worker.start(mode, channels=channels, pace=self._saved_pace())
 
     def delete_all(self, mode):
-        return self._worker.start(mode, delete_all=True)
+        return self._worker.start(mode, delete_all=True, pace=self._saved_pace())
+
+    @staticmethod
+    def _saved_pace():
+        """El ritmo elegido en la interfaz; se lee al empezar cada borrado."""
+        return settings.pace(settings.load_pace())
 
     def stop(self):
         self._worker.stop()

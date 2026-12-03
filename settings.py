@@ -1,10 +1,13 @@
-"""Preferencias de la app que sobreviven entre arranques: skin y zoom.
+"""Preferencias de la app que sobreviven entre arranques: skin, zoom y ritmo
+de borrado.
 
 Se guardan en %APPDATA%\\DiscordEvil\\settings.json. El token NUNCA se guarda.
 """
 
 import json
 import os
+
+from worker import Pace
 
 # slug -> (nombre visible, familia). La familia agrupa skins que comparten
 # estructura en ui/skins/ (p. ej. los "aero" usan el mismo brillo glossy).
@@ -22,6 +25,17 @@ DEFAULT_SKIN = "dark-aero"
 # Niveles de zoom que ofrece la interfaz (1.0 = 100 %)
 ZOOM_LEVELS = (0.8, 0.9, 1.0, 1.1, 1.25, 1.5, 1.75, 2.0)
 DEFAULT_ZOOM = 1.0
+
+# Ritmos de borrado, del más rápido al más lento: slug -> (nombre visible,
+# ritmo). Discord no publica a partir de qué ritmo marca una cuenta: son
+# estimaciones y ninguno es "seguro". "max" es el ritmo de la v2.0.0.
+PACES = {
+    "max": ("Máximo", Pace(min_pause=0, max_pause=0, parallel_dms=3, parallel_channels=None)),
+    "normal": ("Normal", Pace(min_pause=0.5, max_pause=1, parallel_dms=2, parallel_channels=2)),
+    "careful": ("Prudente", Pace(min_pause=1.5, max_pause=3, parallel_dms=1, parallel_channels=1)),
+    "very-careful": ("Muy prudente", Pace(min_pause=4, max_pause=8, parallel_dms=1, parallel_channels=1)),
+}
+DEFAULT_PACE = "normal"
 
 
 def _settings_path():
@@ -82,3 +96,39 @@ def save_zoom(zoom):
     zoom = _nearest_zoom(zoom)
     _save("zoom", zoom)
     return zoom
+
+
+def load_pace():
+    """Ritmo de borrado elegido en sesiones anteriores, o el de por defecto."""
+    slug = _load().get("pace")
+    return slug if slug in PACES else DEFAULT_PACE
+
+
+def save_pace(slug):
+    """Recordar el ritmo de borrado. Devuelve el ritmo aplicado."""
+    if slug not in PACES:
+        slug = DEFAULT_PACE
+    _save("pace", slug)
+    return slug
+
+
+def pace(slug):
+    """El `Pace` de un ritmo, o el de por defecto si `slug` no existe."""
+    return PACES.get(slug, PACES[DEFAULT_PACE])[1]
+
+
+def _seconds(value):
+    """1.5 -> "1,5"; 4.0 -> "4" (con coma decimal, como el resto de la interfaz)."""
+    return f"{value:g}".replace(".", ",")
+
+
+def describe_pace(pace):
+    """Explicación de un ritmo para la interfaz, sacada de sus propios valores."""
+    if pace.max_pause:
+        pause = f"Pausa de {_seconds(pace.min_pause)} a {_seconds(pace.max_pause)} s entre borrados."
+    else:
+        pause = "Sin pausas: solo espera cuando Discord lo pide."
+    dms = f"{pace.parallel_dms} DM" + ("s" if pace.parallel_dms > 1 else "")
+    channels = ("todos los canales" if pace.parallel_channels is None
+                else f"{pace.parallel_channels} canal" + ("es" if pace.parallel_channels > 1 else ""))
+    return f"{pause} {dms} a la vez; en servidores, {channels} a la vez."

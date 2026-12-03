@@ -203,6 +203,34 @@ const skins = {
 };
 
 // ---------------------------------------------------------------------------
+// Ritmo de borrado: cuánto se espera entre borrados (ver PACES en settings.py)
+// ---------------------------------------------------------------------------
+const pace = {
+  init(active, available) {
+    const select = $("pace-select");
+    this.descriptions = {};
+    for (const { slug, name, description } of available) {
+      const option = el("option", "", name);
+      option.value = slug;
+      select.append(option);
+      this.descriptions[slug] = description;
+    }
+    this.show(active);
+    select.addEventListener("change", async () => this.show(await api.set_pace(select.value)));
+  },
+
+  show(slug) {
+    $("pace-select").value = slug;
+    $("pace-hint").textContent = this.descriptions[slug];
+  },
+
+  /** El ritmo se fija al empezar un borrado: no se cambia a mitad. */
+  setEnabled(enabled) {
+    $("pace-select").disabled = !enabled;
+  },
+};
+
+// ---------------------------------------------------------------------------
 // Zoom de la interfaz (Ctrl + / Ctrl - / Ctrl 0, Ctrl + rueda o los botones)
 // ---------------------------------------------------------------------------
 const zoom = {
@@ -601,6 +629,7 @@ const mainView = {
     $("delete-all-btn").disabled = busy;
     $("reload-btn").disabled = busy;
     $("stop-btn").disabled = !busy;
+    pace.setEnabled(!busy);
   },
 
   async deleteSelected() {
@@ -693,6 +722,7 @@ window.addEventListener("pywebviewready", async () => {
   skins.init(prefs.skin, prefs.skins);
   windowSize.init(prefs.login_width, prefs.main_min_size);
   zoom.init(prefs.zoom, prefs.zoom_levels);
+  pace.init(prefs.pace, prefs.paces);
   windowChrome.init();
   login.init();
   channelList.init();

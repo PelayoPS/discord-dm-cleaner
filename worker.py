@@ -14,6 +14,7 @@ Eventos que emite el worker:
 """
 
 import asyncio
+import random
 import threading
 import traceback
 from dataclasses import dataclass
@@ -112,6 +113,35 @@ async def _search_total(search):
     return None if result is None else result[0]
 
 
+async def _gather_limited(coroutines, limit):
+    """Ejecutar `coroutines` con como mucho `limit` a la vez (None = todas)."""
+    if limit is None:
+        return await asyncio.gather(*coroutines)
+    slots = asyncio.Semaphore(limit)
+
+    async def run(coroutine):
+        async with slots:
+            return await coroutine
+
+    return await asyncio.gather(*(run(c) for c in coroutines))
+
+
+@dataclass(frozen=True)
+class Pace:
+    """Ritmo de borrado: cuánto esperar entre borrados y cuántos van a la vez.
+    Cuanto más rápido, más límites de Discord y más riesgo de que marque la
+    cuenta. El valor por defecto es el más rápido: sin pausas propias."""
+    min_pause: float = 0.0               # segundos entre borrados de un mismo canal
+    max_pause: float = 0.0               # (se elige al azar entre los dos)
+    parallel_dms: int = 3                # DMs a la vez
+    parallel_channels: int | None = None  # canales a la vez en un servidor (None = todos)
+
+    def pause(self):
+        """Pausa antes del próximo borrado, al azar dentro del rango para que
+        los borrados no vayan a intervalos exactos."""
+        return random.uniform(self.min_pause, self.max_pause)  # noqa: S311 - no es criptografía
+
+
 @dataclass
 class _Tally:
     """Recuento propio de un DM o servidor mientras se borra. Hace falta
@@ -125,12 +155,11 @@ class DiscordWorker:
     """Ejecuta una tarea (cargar lista o borrar) en un hilo propio con su bucle
     asyncio. Solo hay una tarea a la vez; `stop()` la detiene cooperativamente."""
 
-    PARALLEL_DMS = 3          # DMs procesados a la vez en "Borrar todo"
-
     def __init__(self, emit):
         self._emit = emit
         self._thread = None
         self._stop_requested = False
+        self._pace = Pace()         # ritmo de la tarea actual (ver `start`)
         self.token = None
         self.total_deleted = 0
         self.total_targets = 0      # DMs o servidores de la tarea de borrado actual
@@ -147,13 +176,15 @@ class DiscordWorker:
     def is_busy(self):
         return self._thread is not None and self._thread.is_alive()
 
-    def start(self, mode, channels=None, delete_all=False):
+    def start(self, mode, channels=None, delete_all=False, pace=None):
         """Lanzar una tarea en `mode` ("dms" o "servers"): borrar en `channels`
         (lista de {"id","name"}), borrar en todos (`delete_all`) o, sin nada de
-        eso, cargar la lista. Devuelve False si ya hay otra tarea en marcha."""
+        eso, cargar la lista. `pace` es el ritmo de borrado (por defecto, el
+        más rápido). Devuelve False si ya hay otra tarea en marcha."""
         if self.is_busy():
             return False
         self._stop_requested = False
+        self._pace = pace or Pace()
         self._thread = threading.Thread(
             target=self._run, args=(mode, channels, delete_all), daemon=True)
         self._thread.start()
@@ -328,7 +359,8 @@ class DiscordWorker:
     async def _delete_page(self, api, messages, total_key, group_by_channel, tally, prefix):
         """Borrar una página de resultados de búsqueda. Los mensajes de sistema
         (llamadas, "se unió"...) no se borran, pero cuentan como procesados.
-        En servidores se agrupan por canal y cada canal va en paralelo."""
+        En servidores se agrupan por canal y los canales van en paralelo, hasta
+        lo que permita el ritmo."""
         deletable = [m for m in messages if _is_deletable(m)]
         self._mark_processed(tally, len(messages) - len(deletable))
         if not group_by_channel:
@@ -337,24 +369,27 @@ class DiscordWorker:
         by_channel = {}
         for message in deletable:
             by_channel.setdefault(message["channel_id"], []).append(message)
-        await asyncio.gather(*(self._delete_in_channel(api, channel_id, channel_messages, tally, prefix)
-                               for channel_id, channel_messages in by_channel.items()))
+        await _gather_limited(
+            [self._delete_in_channel(api, channel_id, channel_messages, tally, prefix)
+             for channel_id, channel_messages in by_channel.items()],
+            self._pace.parallel_channels)
 
     async def _delete_in_channel(self, api, channel_id, messages, tally, prefix):
-        """Borrar `messages` de un canal uno a uno, respetando su límite."""
+        """Borrar `messages` de un canal uno a uno, con la pausa del ritmo
+        elegido o la que pida Discord, la que sea mayor."""
         for message in messages:
             if self._stop_requested:
                 return
-            was_deleted, wait = await api.delete_message(channel_id, message["id"])
+            was_deleted, rate_limit_wait = await api.delete_message(channel_id, message["id"])
             if was_deleted:
                 tally.deleted += 1
                 self.total_deleted += 1
                 preview = (message.get("content") or "[adjunto/embed]")[:MESSAGE_PREVIEW_CHARS]
                 self._log(f"{prefix}✓ #{self.total_deleted} borrado: {preview}")
             self._mark_processed(tally, 1)
-            # Respetar la espera que pidieron las cabeceras X-RateLimit
-            if wait > 0:
-                await api.sleep(wait)
+            pause = max(rate_limit_wait, self._pace.pause())
+            if pause > 0:
+                await api.sleep(pause)
 
     def _mark_processed(self, tally, count):
         """Sumar `count` mensajes procesados al total global y al del destino."""
@@ -386,23 +421,20 @@ class DiscordWorker:
         # Saltar los chats donde la búsqueda dice que no hay nada (los no contados sí se procesan)
         channels = [c for c in channels if self._target_totals.get(c["id"], 1) > 0]
         self.total_targets = len(channels)
-        self._log(f"Borrando en {self.total_targets} DMs, {self.PARALLEL_DMS} a la vez...")
-
-        sem = asyncio.Semaphore(self.PARALLEL_DMS)
+        self._log(f"Borrando en {self.total_targets} DMs, {self._pace.parallel_dms} a la vez...")
 
         async def clean(channel):
-            async with sem:
-                if self._stop_requested:
-                    return
-                name = channel["name"]
-                self._log(f"→ Empezando DM con {name}")
-                count = await self._clean_channel(api, channel["id"], user_id, label=name)
-                self.completed_targets += 1
-                if count > 0:
-                    self._log(f"✓ {count} mensajes borrados con {name} "
-                              f"({self.completed_targets}/{self.total_targets} DMs terminados)")
+            if self._stop_requested:
+                return
+            name = channel["name"]
+            self._log(f"→ Empezando DM con {name}")
+            count = await self._clean_channel(api, channel["id"], user_id, label=name)
+            self.completed_targets += 1
+            if count > 0:
+                self._log(f"✓ {count} mensajes borrados con {name} "
+                          f"({self.completed_targets}/{self.total_targets} DMs terminados)")
 
-        await asyncio.gather(*(clean(c) for c in channels))
+        await _gather_limited([clean(c) for c in channels], self._pace.parallel_dms)
 
     async def _delete_in_guilds(self, api, guilds, user_id):
         """Cuenta primero y luego borra en los servidores dados ({id, name}).
@@ -467,6 +499,10 @@ class DiscordWorker:
             return [{"id": t["id"], "name": t.get("name", default_name)} for t in targets]
         return load
 
+    def _dm_connections(self):
+        """Conexiones abiertas al borrar DMs: el doble de los DMs a la vez."""
+        return self._pace.parallel_dms * 2
+
     # ------------------------------------------------------------------
     # Las cuatro formas de borrar
     # ------------------------------------------------------------------
@@ -474,7 +510,7 @@ class DiscordWorker:
         """channels: lista de {"id","name"}. Borra tus mensajes en cada DM seleccionado."""
         announcement = f"Contando tus mensajes en {len(channels)} DM(s) seleccionados..."
         await self._run_deletion(self._selected(channels, "DM", announcement), self._delete_in_dms,
-                                 DM_FAILURE, max_connections=self.PARALLEL_DMS * 2)
+                                 DM_FAILURE, max_connections=self._dm_connections())
 
     async def delete_all_dms(self):
         async def all_dms(api):
@@ -485,7 +521,7 @@ class DiscordWorker:
             return [{"id": c["id"], "name": _dm_name(c)} for c in channels]
 
         await self._run_deletion(all_dms, self._delete_in_dms, DM_FAILURE,
-                                 summary=self._all_dms_summary, max_connections=self.PARALLEL_DMS * 2)
+                                 summary=self._all_dms_summary, max_connections=self._dm_connections())
 
     async def delete_guilds(self, guilds):
         """guilds: lista de {"id", "name"}. Borra los mensajes del usuario en cada uno."""

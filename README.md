@@ -1,42 +1,47 @@
 # Discord Evil
 
-Herramienta de escritorio para Windows que **borra tus propios mensajes de
-Discord**: en un DM o grupo, en un servidor entero (todos sus canales e
-hilos) o en todos a la vez. Interfaz HTML/CSS con siete skins sobre un
-backend Python, unidos con pywebview.
+**English** | [Español](README.es.md)
+
+A Windows desktop tool that **deletes your own Discord messages**: in a DM
+or group chat, across a whole server (every channel and thread) or
+everywhere at once. HTML/CSS interface with seven skins on top of a Python
+backend, glued together with pywebview.
 
 ![Python](https://img.shields.io/badge/Python-3.10+-green)
-![Plataforma](https://img.shields.io/badge/SO-Windows_10_|_11-0a7d55)
-![Licencia](https://img.shields.io/badge/Licencia-MIT-yellow)
+![Platform](https://img.shields.io/badge/OS-Windows_10_|_11-0a7d55)
+![License](https://img.shields.io/badge/License-MIT-yellow)
 
-![Interfaz de Discord Evil](images/gui.png)
+![Discord Evil interface](images/gui.png)
 
-> El repositorio se llama `discord-dm-cleaner`; la aplicación, **Discord
-> Evil**. Son lo mismo.
+> The repository is called `discord-dm-cleaner`; the app, **Discord Evil**.
+> They are the same thing.
+>
+> The app's interface is in **Spanish**. This README quotes buttons and
+> messages as they appear on screen, with an English translation.
 
 ---
 
-## Índice
+## Contents
 
-- [Inicio rápido](#inicio-rápido)
-- [Funciones](#funciones)
-- [Seguridad y privacidad](#seguridad-y-privacidad)
-- [Requisitos](#requisitos)
-- [Instalación](#instalación)
-- [Uso](#uso)
-- [Cómo funciona el borrado](#cómo-funciona-el-borrado)
+- [Quick start](#quick-start)
+- [Features](#features)
+- [Security and privacy](#security-and-privacy)
+- [Requirements](#requirements)
+- [Installation](#installation)
+- [Usage](#usage)
+- [How deletion works](#how-deletion-works)
 - [Skins](#skins)
 - [Zoom](#zoom)
-- [Ajustes de velocidad](#ajustes-de-velocidad)
-- [Crear un ejecutable (.exe)](#crear-un-ejecutable-exe)
-- [Desarrollo](#desarrollo)
-- [Resolución de problemas](#resolución-de-problemas)
-- [Aviso legal](#aviso-legal)
-- [Licencia y créditos](#licencia-y-créditos)
+- [Speed settings](#speed-settings)
+- [Building an executable (.exe)](#building-an-executable-exe)
+- [Development](#development)
+- [Troubleshooting](#troubleshooting)
+- [Legal notice](#legal-notice)
+- [License and credits](#license-and-credits)
 
 ---
 
-## Inicio rápido
+## Quick start
 
 ```powershell
 git clone https://github.com/PelayoPS/discord-dm-cleaner.git
@@ -47,84 +52,86 @@ pip install -r requirements.txt
 python main.pyw
 ```
 
-Con Discord abierto en el equipo, pulsa **Tokens activos**, haz doble clic en
-tu cuenta, elige un DM o servidor y pulsa **Borrar**.
+With Discord open on your computer, click **Tokens activos** (*active
+tokens*), double-click your account, pick a DM or server and click
+**Borrar** (*delete*).
 
 ---
 
-## Funciones
+## Features
 
-- 💬 **DMs, grupos y servidores**: borra en uno, en varios seleccionados o en
-  todos a la vez. En un servidor recorre todos sus canales e hilos.
-- 📊 **Porcentaje real**: antes de borrar cuenta tus mensajes con la búsqueda
-  de Discord, así la barra muestra el avance de verdad.
-- ⚡ **Rápido sin pasarse**: no espera entre mensajes salvo cuando Discord lo
-  pide, y borra en paralelo por canal.
-- 🛑 **Detener cuando quieras**: para de forma segura tras el mensaje actual.
-- 📝 **Registro en vivo**: cada mensaje borrado, los avisos de límite y los
-  errores.
-- 🔍 **Búsqueda y selección múltiple**: filtra la lista y selecciona con
-  `Ctrl`, `Shift` o `Ctrl` + `A`.
-- 🔐 **Detección del token**: encuentra las cuentas con sesión abierta en
-  Discord, Discord PTB y Discord Canary, o pega el token a mano.
-- 🎨 **Siete skins**: cada uno cambia el aspecto completo, no solo los
-  colores. Ver [Skins](#skins).
-- 🔎 **Zoom del 80 % al 200 %**: escala el contenido sin cambiar el tamaño de
-  la ventana.
-- 💾 **Recuerda tus preferencias**: el skin y el zoom, nunca el token.
+- 💬 **DMs, group chats and servers**: delete in one, in several selected
+  ones or in all of them at once. In a server it goes through every channel
+  and thread.
+- 📊 **Real percentage**: before deleting, it counts your messages with
+  Discord's search, so the progress bar shows real progress.
+- ⚡ **Fast without overdoing it**: it doesn't wait between messages unless
+  Discord asks it to, and deletes in parallel per channel.
+- 🛑 **Stop whenever you want**: stops safely after the current message.
+- 📝 **Live log**: every deleted message, rate-limit warnings and errors.
+- 🔍 **Search and multi-select**: filter the list and select with `Ctrl`,
+  `Shift` or `Ctrl` + `A`.
+- 🔐 **Token detection**: finds the accounts logged in to Discord, Discord
+  PTB and Discord Canary, or lets you paste the token by hand.
+- 🎨 **Seven skins**: each one changes the whole look, not just the colours.
+  See [Skins](#skins).
+- 🔎 **Zoom from 80 % to 200 %**: scales the content without resizing the
+  window.
+- 💾 **Remembers your preferences**: the skin and the zoom, never the token.
 
 ---
 
-## Seguridad y privacidad
+## Security and privacy
 
-> **TL;DR:** la app se ejecuta **por completo en tu equipo**, solo se comunica
-> con los **servidores oficiales de Discord** y **nunca guarda ni envía tu
-> token a ningún otro sitio**. No tienes que fiarte de mi palabra: todo esto
-> es **comprobable** leyendo el código y mirando el tráfico de red.
+> **TL;DR:** the app runs **entirely on your computer**, only talks to
+> **Discord's official servers** and **never stores your token or sends it
+> anywhere else**. You don't have to take my word for it: all of this is
+> **verifiable** by reading the code and watching the network traffic.
 
-### Cómo se maneja el token
+### How the token is handled
 
-- **De dónde sale:** de los archivos locales de Discord en tu equipo
-  (`%APPDATA%\Discord\Local State` y la carpeta `Local Storage\leveldb`, y
-  sus equivalentes de PTB y Canary). La app **solo los abre para leer**.
-- **Cómo se descifra:** Discord guarda el token cifrado. Se descifra en tu
-  máquina en dos pasos, sin salir del equipo:
-  1. La clave maestra se desprotege con **DPAPI de Windows**
-     (`win32crypt.CryptUnprotectData`), que solo funciona bajo tu propia
-     sesión de usuario de Windows.
-  1. Con esa clave se descifra el token con **AES-GCM** (`pycryptodome`).
-- **Cómo se valida:** al pulsar **Tokens activos**, cada token encontrado se
-  comprueba con una petición a `discord.com/api/v9/users/@me`, que devuelve
-  el nombre y el avatar de su cuenta. Si una cuenta tiene varios tokens
-  válidos, se muestra una sola vez.
-- **Dónde vive:** únicamente **en memoria** mientras la app está abierta.
-  **No se escribe a disco en ningún momento**: no hay base de datos,
-  `keyring` ni logs con el token.
-- **A dónde se envía:** solo a Discord, en la cabecera `Authorization` de las
-  peticiones **HTTPS** a `discord.com`. A ningún otro sitio.
-- **Al cerrar:** desaparece con el proceso; no queda rastro.
+- **Where it comes from:** Discord's local files on your computer
+  (`%APPDATA%\Discord\Local State` and the `Local Storage\leveldb` folder,
+  plus their PTB and Canary equivalents). The app **only opens them for
+  reading**.
+- **How it is decrypted:** Discord stores the token encrypted. It is
+  decrypted on your machine in two steps, without leaving it:
+  1. The master key is unprotected with **Windows DPAPI**
+     (`win32crypt.CryptUnprotectData`), which only works under your own
+     Windows user session.
+  1. That key decrypts the token with **AES-GCM** (`pycryptodome`).
+- **How it is validated:** when you click **Tokens activos**, each token
+  found is checked with a request to `discord.com/api/v9/users/@me`, which
+  returns its account's name and avatar. If an account has several valid
+  tokens, it is shown only once.
+- **Where it lives:** **in memory only**, while the app is open. **It is
+  never written to disk**: no database, no `keyring`, no logs with the
+  token.
+- **Where it is sent:** only to Discord, in the `Authorization` header of
+  the **HTTPS** requests to `discord.com`. Nowhere else.
+- **On close:** it disappears with the process; nothing is left behind.
 
-El único fichero que escribe la app es
-`%APPDATA%\DiscordEvil\settings.json`, con el skin y el zoom elegidos.
+The only file the app writes is `%APPDATA%\DiscordEvil\settings.json`, with
+the chosen skin and zoom.
 
-### Qué se comunica con el exterior
+### What it talks to
 
-Estos son los **únicos** destinos de red que existen en todo el código:
+These are the **only** network destinations in the whole codebase:
 
 ```text
-discord.com/api/v9/...  → API oficial (cuentas, listas, búsqueda, borrado)
-cdn.discordapp.com/...  → avatares e iconos (los carga la interfaz)
+discord.com/api/v9/...  → official API (accounts, lists, search, deletion)
+cdn.discordapp.com/...  → avatars and icons (loaded by the interface)
 ```
 
-No hay **ningún** servidor de terceros, ni telemetría, ni analítica, ni
+There is **no** third-party server, telemetry, analytics or
 "phone home".
 
-### Cómo verificarlo tú mismo
+### How to check it yourself
 
-1. **Lee el código.** Es Python y JavaScript planos, sin ofuscar ni compilar.
-   Ver [Arquitectura](#arquitectura) para saber qué hace cada módulo.
-1. **Comprueba los destinos de red.** Debe salir solo `discord.com` y
-   `cdn.discordapp.com`:
+1. **Read the code.** It is plain Python and JavaScript, not obfuscated or
+   compiled. See [Architecture](#architecture) for what each module does.
+1. **Check the network destinations.** Only `discord.com` and
+   `cdn.discordapp.com` should show up:
 
    ```powershell
    Select-String -Path *.py,*.pyw,ui\* -Pattern "https?://" |
@@ -132,311 +139,311 @@ No hay **ningún** servidor de terceros, ni telemetría, ni analítica, ni
        Sort-Object -Unique
    ```
 
-1. **Comprueba que no persiste nada.** La única escritura es la de las
-   preferencias en `settings.py`; no hay escritura de token:
+1. **Check that nothing is persisted.** The only write is the preferences
+   one in `settings.py`; the token is never written:
 
    ```powershell
    Select-String -Path *.py,*.pyw -Pattern "open\(|keyring|json.dump|pickle"
    ```
 
-1. **Míralo en vivo.** Abre la app con un monitor de red (Wireshark, Fiddler o
-   el Monitor de recursos de Windows) y verás que solo habla con
-   `discord.com` y `cdn.discordapp.com`.
-1. **Constrúyelo tú.** Genera el `.exe` desde el código (ver
-   [Crear un ejecutable](#crear-un-ejecutable-exe)) en vez de usar un binario
-   de terceros.
+1. **Watch it live.** Run the app with a network monitor (Wireshark,
+   Fiddler or Windows Resource Monitor) and you will see it only talks to
+   `discord.com` and `cdn.discordapp.com`.
+1. **Build it yourself.** Build the `.exe` from source (see
+   [Building an executable](#building-an-executable-exe)) instead of using a
+   third-party binary.
 
-Además, el puente con la interfaz (`bridge.py`) guarda la ventana y el worker
-en atributos privados a propósito: pywebview publica en JavaScript todo lo
-público, y así la página solo ve los métodos que necesita.
+Also, the bridge to the interface (`bridge.py`) keeps the window and the
+worker in private attributes on purpose: pywebview exposes everything public
+to JavaScript, so this way the page only sees the methods it needs.
 
-### Qué NO te protege
+### What it does NOT protect you from
 
-- **El token es una credencial muy potente:** da acceso total a tu cuenta de
-  Discord. Cualquier app que lo lea (esta incluida) se ejecuta con confianza;
-  la garantía aquí es que puedes leer el código y ver que no lo filtra.
-- **El borrado es irreversible:** no hay papelera, lo borrado no se recupera.
-- **Solo descifra bajo tu usuario de Windows:** DPAPI ata el descifrado a tu
-  sesión, pero si alguien ya controla tu sesión de Windows, también tiene tu
-  Discord.
-- **Riesgo para la cuenta:** ver el [aviso legal](#aviso-legal).
-
----
-
-## Requisitos
-
-- **Windows 10 u 11**: la extracción del token usa DPAPI y la interfaz usa
-  Microsoft Edge WebView2, que ya viene con el sistema.
-- **Python 3.10** o superior (lo exige `aiohttp`).
-- La app de escritorio de **Discord** con sesión iniciada, solo si quieres
-  que detecte el token sola.
-- Conexión a internet.
+- **The token is a very powerful credential:** it gives full access to your
+  Discord account. Any app that reads it (this one included) runs on trust;
+  the guarantee here is that you can read the code and see it doesn't leak
+  it.
+- **Deletion is irreversible:** there is no recycle bin; deleted messages
+  cannot be recovered.
+- **It only decrypts under your Windows user:** DPAPI ties decryption to
+  your session, but if someone already controls your Windows session, they
+  also have your Discord.
+- **Risk to your account:** see the [legal notice](#legal-notice).
 
 ---
 
-## Instalación
+## Requirements
+
+- **Windows 10 or 11**: token extraction uses DPAPI and the interface uses
+  Microsoft Edge WebView2, which ships with the system.
+- **Python 3.10** or later (required by `aiohttp`).
+- The **Discord** desktop app, logged in, only if you want the token to be
+  detected automatically.
+- An internet connection.
+
+---
+
+## Installation
 
 ```powershell
-# 1. Clona el repositorio
+# 1. Clone the repository
 git clone https://github.com/PelayoPS/discord-dm-cleaner.git
 cd discord-dm-cleaner
 
-# 2. (Recomendado) crea un entorno virtual
+# 2. (Recommended) create a virtual environment
 python -m venv .venv
 .venv\Scripts\activate
 
-# 3. Instala las dependencias
+# 3. Install the dependencies
 pip install -r requirements.txt
 ```
 
-Las versiones están fijadas a las probadas. Todas son públicas en PyPI:
+Versions are pinned to the tested ones. All of them are public on PyPI:
 
-| Paquete | Archivo | Para qué |
+| Package | File | Used for |
 | --- | --- | --- |
-| `pywebview` | `requirements.txt` | Ventana con la interfaz HTML/CSS |
-| `aiohttp` | `requirements.txt` | Peticiones HTTPS a Discord |
-| `pycryptodome` | `requirements.txt` | Descifrado AES del token |
-| `pywin32` | `requirements.txt` | DPAPI de Windows (clave del token) |
-| `pyinstaller` | `requirements-dev.txt` | Solo para crear el `.exe` |
+| `pywebview` | `requirements.txt` | Window with the HTML/CSS interface |
+| `aiohttp` | `requirements.txt` | HTTPS requests to Discord |
+| `pycryptodome` | `requirements.txt` | AES decryption of the token |
+| `pywin32` | `requirements.txt` | Windows DPAPI (token key) |
+| `pyinstaller` | `requirements-dev.txt` | Only to build the `.exe` |
 
-Para desarrollar o empaquetar, instala `requirements-dev.txt`, que ya
-incluye las de la app.
+To develop or package, install `requirements-dev.txt`, which already
+includes the app's dependencies.
 
 ---
 
-## Uso
+## Usage
 
 ```powershell
 python main.pyw
 ```
 
-### Iniciar sesión
+### Logging in
 
-- **Tokens activos**: lista las cuentas con sesión abierta en tu Discord
-  instalado, con su nombre y avatar. Haz **doble clic** en una para entrar.
-  El botón de recargar vuelve a buscarlas.
-- O pega tu token en el campo y pulsa **Entrar** (o `Enter`).
+- **Tokens activos** (*active tokens*): lists the accounts logged in to your
+  installed Discord, with their name and avatar. **Double-click** one to log
+  in. The reload button searches again.
+- Or paste your token in the field and click **Entrar** (*log in*), or
+  press `Enter`.
 
-### Ventana principal
+### Main window
 
-| Botón | Qué hace |
+| Button | What it does |
 | --- | --- |
-| **Servidores / DMs** | Cambia la lista entre tus DMs y tus servidores |
-| **Borrar** | Borra tus mensajes en lo seleccionado |
-| **Borrar todo** | Borra en **todos** los DMs o servidores; pide confirmar |
-| **Recargar** | Vuelve a cargar la lista |
-| **Detener** | Para de forma segura tras el mensaje actual |
+| **Servidores / DMs** (*servers / DMs*) | Switches between DMs and servers |
+| **Borrar** (*delete*) | Deletes your messages in the selection |
+| **Borrar todo** (*delete all*) | Deletes in **all** DMs or servers; asks |
+| **Recargar** (*reload*) | Reloads the list |
+| **Detener** (*stop*) | Stops safely after the current message |
 
-En el **Registro** ves cada paso y en la **barra de progreso**, el avance
-real.
+The **Registro** (*log*) shows every step and the **progress bar** shows the
+real progress.
 
-### Selección en la lista
+### Selecting in the list
 
-| Acción | Cómo |
+| Action | How |
 | --- | --- |
-| Elegir uno | Clic |
-| Añadir o quitar uno | `Ctrl` + clic |
-| Elegir un rango | `Shift` + clic |
-| Elegir todos los visibles | `Ctrl` + `A` con la lista enfocada |
-| Filtrar | Escribe en **Buscar...** |
+| Pick one | Click |
+| Add or remove one | `Ctrl` + click |
+| Pick a range | `Shift` + click |
+| Pick all visible | `Ctrl` + `A` with the list focused |
+| Filter | Type in **Buscar...** (*search*) |
 
-### La ventana
+### The window
 
-La ventana no tiene marco de Windows: **arrastra desde la barra de título**
-para moverla, haz **doble clic** en ella para maximizar y **arrastra los
-bordes o esquinas** para redimensionar.
+The window has no Windows frame: **drag the title bar** to move it,
+**double-click** it to maximize and **drag the edges or corners** to resize.
 
 ---
 
-## Cómo funciona el borrado
+## How deletion works
 
-1. **Cargar la lista.** Pide tus DMs y grupos, o tus servidores, a la API de
-   Discord.
-1. **Contar.** Usa la búsqueda de Discord por autor para saber cuántos
-   mensajes tuyos hay en cada sitio. Así el porcentaje es real desde el
-   principio, y se saltan los sitios donde no tienes nada.
-1. **Buscar y borrar por páginas.** Pide tus mensajes de más nuevo a más
-   antiguo y los va borrando:
-   - En **DMs**, procesa varios a la vez (3 por defecto).
-   - En **servidores**, va de uno en uno, porque la búsqueda tiene un límite
-     estricto, y dentro de cada servidor borra en paralelo por canal, porque
-     cada canal tiene su propio límite.
-1. **Respetar a Discord.** No espera entre mensajes salvo cuando las
-   cabeceras `X-RateLimit` dicen que el límite está agotado o llega un `429`.
-   Un `429` global pausa todas las peticiones. Si Discord responde que aún
-   está indexando el chat (`202`), espera y reintenta solo.
-1. **Saltar lo que no se puede borrar.** Los mensajes de sistema (llamadas,
-   "se unió", fijados...) cuentan en el progreso pero no se intentan borrar.
+1. **Load the list.** Asks Discord's API for your DMs and group chats, or
+   your servers.
+1. **Count.** Uses Discord's search by author to know how many of your
+   messages are in each place. That way the percentage is real from the
+   start, and places where you have nothing are skipped.
+1. **Search and delete page by page.** Fetches your messages from newest to
+   oldest and deletes them:
+   - In **DMs**, it handles several at once (3 by default).
+   - In **servers**, it goes one at a time, because search has a strict
+     limit, and inside each server it deletes in parallel per channel,
+     because each channel has its own limit.
+1. **Respect Discord.** It doesn't wait between messages unless the
+   `X-RateLimit` headers say the limit is used up or a `429` comes back. A
+   global `429` pauses every request. If Discord answers that it is still
+   indexing the chat (`202`), it waits and retries on its own.
+1. **Skip what can't be deleted.** System messages (calls, "joined",
+   pins...) count towards progress but are not deleted.
 
 ---
 
 ## Skins
 
-Elige el skin en el desplegable de la **barra de título** de la ventana
-principal. El cambio es inmediato y se recuerda para el próximo arranque,
-también en la ventana de login.
+Pick the skin from the dropdown in the main window's **title bar**. The
+change is instant and remembered for the next launch, in the login window
+too.
 
-| Skin | Familia | En una frase |
+The dropdown shows the names in Spanish: *noche* is night and *día* is day.
+
+| Skin | Family | In one sentence |
 | --- | --- | --- |
-| Frutiger Aero (noche) | `aero` | Vista/7 de noche, aurora y cristal |
-| Frutiger Aero (día) | `aero` | Cielo azul, colinas verdes y burbujas |
-| Frutiger Night | `aero` | Negro piano, ciudad reflejada y bokeh |
-| Frutiger Evil | `aero` | Verde radiactivo, niebla tóxica y CRT |
-| Frutiger Metro (Vectordelia) | `vectordelia` | Arte vectorial de 2005-2012 |
-| Glassmorphism | `glass` | Manchas de color tras cristal esmerilado |
-| Windows 95 | `win95` | Gris clásico con biseles 3D |
+| Frutiger Aero (night) | `aero` | Vista/7 at night, aurora and glass |
+| Frutiger Aero (day) | `aero` | Blue sky, green hills and bubbles |
+| Frutiger Night | `aero` | Piano black, reflected city and bokeh |
+| Frutiger Evil | `aero` | Radioactive green, toxic fog and CRT |
+| Frutiger Metro (Vectordelia) | `vectordelia` | 2005-2012 vector art |
+| Glassmorphism | `glass` | Colour blobs behind frosted glass |
+| Windows 95 | `win95` | Classic grey with 3D bevels |
 
-*Capturas hechas con datos de ejemplo. Los fondos animados se ven en
-movimiento en la app.*
+*Screenshots taken with sample data. Animated backgrounds move in the app.*
 
-### Frutiger Aero (noche)
+### Frutiger Aero (night)
 
-El skin por defecto. El escritorio de Vista/7 de noche: azul profundo con
-cintas de aurora en movimiento, paneles de cristal esmerilado, botones glossy
-en forma de píldora, botón de cerrar rojo de Windows 7 y la barra de progreso
-verde de Vista.
+The default skin. The Vista/7 desktop at night: deep blue with moving
+aurora ribbons, frosted glass panels, glossy pill-shaped buttons, the red
+Windows 7 close button and Vista's green progress bar.
 
-![Skin Frutiger Aero (noche)](images/skins/dark-aero.png)
+![Frutiger Aero (night) skin](images/skins/dark-aero.png)
 
-### Frutiger Aero (día)
+### Frutiger Aero (day)
 
-Cielo azul con sol y rayos de luz, colinas verdes brillantes, botones aqua
-glossy y burbujas transparentes subiendo.
+Blue sky with sun and light rays, bright green hills, glossy aqua buttons
+and transparent bubbles floating up.
 
-![Skin Frutiger Aero (día)](images/skins/aero-sky.png)
+![Frutiger Aero (day) skin](images/skins/aero-sky.png)
 
 ### Frutiger Night
 
-El Aero de madrugada: negro piano brillante, una ciudad iluminada que se
-refleja en un suelo pulido, luces de bokeh que flotan y titilan, y brillos
-azul eléctrico y violeta. El cristal está menos esmerilado que en los demás
-Aero para que la ciudad se vea a través de los paneles.
+Aero in the small hours: glossy piano black, a lit-up city reflected on a
+polished floor, bokeh lights that float and twinkle, and electric blue and
+violet glows. The glass is less frosted than in the other Aero skins so the
+city shows through the panels.
 
-![Skin Frutiger Night](images/skins/frutiger-night.png)
+![Frutiger Night skin](images/skins/frutiger-night.png)
 
 ### Frutiger Evil
 
-El lado oscuro del Aero: verde radiactivo sobre negro, niebla tóxica que
-respira, burbujas que se deforman, título de neón que parpadea, botones de
-borrar rojo sangre, rayas de peligro en el progreso y scanlines de monitor
-CRT.
+The dark side of Aero: radioactive green on black, breathing toxic fog,
+warping bubbles, a flickering neon title, blood-red delete buttons, hazard
+stripes on the progress bar and CRT monitor scanlines.
 
-![Skin Frutiger Evil](images/skins/frutiger-evil.png)
+![Frutiger Evil skin](images/skins/frutiger-evil.png)
 
 ### Frutiger Metro (Vectordelia)
 
-Lo que en internet se conoce como "Frutiger Metro" es en realidad
-[Vectordelia](https://aesthetics.fandom.com/wiki/Vectordelia): el arte
-vectorial maximalista de 2005-2012 (anuncios de siluetas del iPod, dashboard
-de la Xbox 360, menús de Just Dance), no el Metro plano de Windows 8.
+What the internet calls "Frutiger Metro" is actually
+[Vectordelia](https://aesthetics.fandom.com/wiki/Vectordelia): the
+maximalist vector art of 2005-2012 (iPod silhouette ads, the Xbox 360
+dashboard, Just Dance menus), not the flat Metro of Windows 8.
 
-- **Fondo:** negro con la paleta CMYK (cian, magenta, lima y naranja), rayos
-  de sol que giran desde un punto central, enredaderas con espirales y
-  chispas en las esquinas, círculos de rayas, burbujas glossy y tramas de
-  puntos.
-- **Controles:** botones en píldora con reflejo, paneles con borde degradado
-  que aparecen con un rebote y títulos en cursiva con sombra de color.
-- **Lista y progreso:** avatares redondos con anillo de color, selección en
-  degradado de cian a magenta y una barra que va mostrando la paleta con
-  rayas que avanzan.
+- **Background:** black with the CMYK palette (cyan, magenta, lime and
+  orange), sunbursts spinning from a central point, vines with swirls and
+  sparkles in the corners, striped circles, glossy bubbles and halftone
+  dots.
+- **Controls:** glossy pill buttons, panels with a gradient border that pop
+  in with a bounce, and italic titles with a coloured shadow.
+- **List and progress:** round avatars with a coloured ring, a cyan to
+  magenta gradient selection and a bar that cycles through the palette with
+  moving stripes.
 
-![Skin Frutiger Metro (Vectordelia)](images/skins/frutiger-metro.png)
+![Frutiger Metro (Vectordelia) skin](images/skins/frutiger-metro.png)
 
-Los avisos y confirmaciones son una tarjeta con borde degradado y rayos en la
-esquina:
+Alerts and confirmations are a card with a gradient border and rays in the
+corner:
 
-![Diálogo en Vectordelia](images/skins/frutiger-metro-dialog.png)
+![Vectordelia dialog](images/skins/frutiger-metro-dialog.png)
 
 ### Glassmorphism
 
-Manchas de color vivo que flotan detrás de paneles de cristal esmerilado con
-desenfoque real, bordes finos de luz y texto blanco.
+Bright colour blobs floating behind frosted glass panels with real blur,
+thin light borders and white text.
 
-![Skin Glassmorphism](images/skins/glass.png)
+![Glassmorphism skin](images/skins/glass.png)
 
 ### Windows 95
 
-Gris clásico con biseles 3D, barra de título azul marino, foco con línea de
-puntos, scrollbars con trama y flechas y progreso a bloques. Sin animaciones.
+Classic grey with 3D bevels, a navy title bar, dotted focus outlines,
+patterned scrollbars with arrows and a block progress bar. No animations.
 
-![Skin Windows 95](images/skins/win95.png)
+![Windows 95 skin](images/skins/win95.png)
 
-### Animaciones reducidas
+### Reduced motion
 
-Si en Windows tienes activado **reducir animaciones** (*Configuración →
-Accesibilidad → Efectos visuales*), los skins dejan quietos sus fondos y
-efectos.
+If **reduce animations** is turned on in Windows (*Settings → Accessibility
+→ Visual effects*), the skins keep their backgrounds and effects still.
 
-### Crear tu propio skin
+### Creating your own skin
 
-Los skins son CSS puro en `ui/skins/`; en Python solo hay que registrarlos.
+Skins are plain CSS in `ui/skins/`; Python only needs to register them.
 
-1. **Crea** `ui/skins/mi-skin.css`. Envuélvelo en `@layer skin` y usa el
-   selector `[data-skin="mi-skin"]`. Lo mínimo es redefinir las variables de
-   color de `ui/app.css` (`--text`, `--accent`, `--window-bg`, `--surface`,
-   `--control-bg`...); a partir de ahí puedes cambiar la forma de cualquier
-   componente.
-1. **Enlázalo** en `ui/index.html` junto a los demás:
+1. **Create** `ui/skins/my-skin.css`. Wrap it in `@layer skin` and use the
+   `[data-skin="my-skin"]` selector. The minimum is to redefine the colour
+   variables from `ui/app.css` (`--text`, `--accent`, `--window-bg`,
+   `--surface`, `--control-bg`...); from there you can change the shape of
+   any component.
+1. **Link it** in `ui/index.html` next to the others:
 
    ```html
-   <link rel="stylesheet" href="skins/mi-skin.css">
+   <link rel="stylesheet" href="skins/my-skin.css">
    ```
 
-1. **Regístralo** en `SKINS` dentro de `settings.py`:
+1. **Register it** in `SKINS` inside `settings.py`:
 
    ```python
-   "mi-skin": ("Mi skin", "familia"),
+   "my-skin": ("My skin", "family"),
    ```
 
-La **familia** agrupa skins que comparten estructura: el skin pone la paleta
-y la familia, la forma de los componentes.
+The **family** groups skins that share a structure: the skin sets the
+palette and the family, the shape of the components.
 
-- **Familia `aero`:** el aspecto glossy vive en `ui/skins/aero.css` y cada
-  skin solo pone sus colores (variables `--aero-*`) y su fondo. Copia
-  `aero-night.css` y cambia la paleta.
-- **Familia `vectordelia`:** en `ui/skins/vectordelia.css`, añade un bloque
-  `[data-skin="..."]` que solo defina su paleta (`--vd-cyan`, `--vd-magenta`,
-  `--vd-lime`, `--vd-orange` y `--vd-ink`), por ejemplo una versión pastel o
-  una "grunge" en negro y rojo.
-- **Familia propia:** usa un nombre nuevo, como hacen `glass` y `win95`.
+- **`aero` family:** the glossy look lives in `ui/skins/aero.css` and each
+  skin only sets its colours (`--aero-*` variables) and its background.
+  Copy `aero-night.css` and change the palette.
+- **`vectordelia` family:** in `ui/skins/vectordelia.css`, add a
+  `[data-skin="..."]` block that only defines its palette (`--vd-cyan`,
+  `--vd-magenta`, `--vd-lime`, `--vd-orange` and `--vd-ink`), for example a
+  pastel version or a black and red "grunge" one.
+- **Your own family:** use a new name, like `glass` and `win95` do.
 
 ---
 
 ## Zoom
 
-| Acción | Atajo |
+| Action | Shortcut |
 | --- | --- |
-| Acercar | `Ctrl` + `+` o `Ctrl` + rueda hacia arriba |
-| Alejar | `Ctrl` + `-` o `Ctrl` + rueda hacia abajo |
-| Volver al 100 % | `Ctrl` + `0`, o clic en el porcentaje |
+| Zoom in | `Ctrl` + `+` or `Ctrl` + wheel up |
+| Zoom out | `Ctrl` + `-` or `Ctrl` + wheel down |
+| Back to 100 % | `Ctrl` + `0`, or click the percentage |
 
-También tienes los botones de lupa en la barra de título. Va del **80 % al
-200 %** y se recuerda entre sesiones.
+There are also magnifier buttons in the title bar. It goes from **80 % to
+200 %** and is remembered between sessions.
 
-El zoom solo escala el contenido: **la ventana no cambia de tamaño** y la
-barra de título tampoco. Si con mucho zoom el contenido no cabe, las dos
-columnas se apilan y aparece scroll vertical.
+Zoom only scales the content: **the window doesn't change size** and
+neither does the title bar. If the content doesn't fit at high zoom, the two
+columns stack and a vertical scrollbar appears.
 
 ---
 
-## Ajustes de velocidad
+## Speed settings
 
-Si quieres ir más conservador, edita esta constante de la clase
-`DiscordWorker` en `worker.py`:
+If you want to be more conservative, edit this constant of the
+`DiscordWorker` class in `worker.py`:
 
-| Constante | Por defecto | Qué hace |
+| Constant | Default | What it does |
 | --- | --- | --- |
-| `PARALLEL_DMS` | `3` | DMs borrados a la vez (con el doble de conexiones) |
+| `PARALLEL_DMS` | `3` | DMs deleted at once (with twice as many connections) |
 
-Los servidores no dependen de esta constante: siempre van de uno en uno.
+Servers don't depend on this constant: they always go one at a time.
 
-> Cuanto más rápido vayas, más avisos de **límite de Discord** verás y más
-> riesgo hay de que marquen la cuenta. Si ves muchos "límite" seguidos,
-> **baja `PARALLEL_DMS`**.
+> The faster you go, the more **Discord rate-limit** warnings you'll see and
+> the higher the risk of your account being flagged. If you see many
+> "límite" (*limit*) messages in a row, **lower `PARALLEL_DMS`**.
 
 ---
 
-## Crear un ejecutable (.exe)
+## Building an executable (.exe)
 
 ```powershell
 pip install -r requirements-dev.txt
@@ -444,99 +451,102 @@ pyinstaller --onefile --windowed --add-data="ui;ui" `
     --name="Discord Evil" main.pyw
 ```
 
-El resultado queda en `dist/Discord Evil.exe`.
+The result ends up in `dist/Discord Evil.exe`.
 
-> ⚠️ Es normal que algún antivirus marque el `.exe` como sospechoso:
-> PyInstaller empaqueta un intérprete de Python y el programa lee el token de
-> Discord, dos cosas que los antivirus vigilan. Es un **falso positivo**. Si
-> no te fías de un binario, **constrúyelo tú desde el código** o ejecuta
-> directamente con `python main.pyw`.
+> ⚠️ It's normal for some antivirus software to flag the `.exe` as
+> suspicious: PyInstaller bundles a Python interpreter and the program reads
+> the Discord token, two things antivirus software watches for. It's a
+> **false positive**. If you don't trust a binary, **build it yourself from
+> source** or run it directly with `python main.pyw`.
 
 ---
 
-## Desarrollo
+## Development
 
-### Arquitectura
+### Architecture
 
 ```text
 ui/ (HTML, CSS, JS)
-   │  window.pywebview.api.<método>()          ▲  poll_events()
+   │  window.pywebview.api.<method>()          ▲  poll_events()
    ▼                                           │
-bridge.py ─────────────────────────────── cola de eventos
+bridge.py ─────────────────────────────── event queue
    │                                           ▲
    ├─► tokens.py    (DPAPI + AES-GCM, local)   │  emit(kind, ...)
-   ├─► settings.py  (skin y zoom)              │
+   ├─► settings.py  (skin and zoom)            │
    └─► worker.py ──────────────────────────────┘
           │
           ▼
        discord_api.py ──► discord.com/api/v9
 ```
 
-| Módulo | Responsabilidad |
+| Module | Responsibility |
 | --- | --- |
-| `main.pyw` | Arranque: crea la ventana y carga `ui/index.html` |
-| `bridge.py` | Puente entre la interfaz y Python; métodos que llama el JS |
-| `worker.py` | Tareas en segundo plano: listar, contar, borrar y progreso |
-| `discord_api.py` | Peticiones a Discord, reintentos y límites; solo red |
-| `tokens.py` | Busca y descifra tokens; único que usa librerías de Windows |
-| `settings.py` | Skins disponibles y preferencias (skin y zoom) |
-| `ui/app.js` | Interfaz: login, lista, selección, zoom y diálogos |
-| `ui/app.css` | Estructura y componentes; tokens de diseño por defecto |
-| `ui/skins/` | Un CSS por skin o familia |
+| `main.pyw` | Startup: creates the window and loads `ui/index.html` |
+| `bridge.py` | Bridge between the interface and Python; methods the JS calls |
+| `worker.py` | Background tasks: listing, counting, deleting and progress |
+| `discord_api.py` | Discord requests, retries and rate limits; network only |
+| `tokens.py` | Finds and decrypts tokens; sole user of Windows libraries |
+| `settings.py` | Available skins and preferences (skin and zoom) |
+| `ui/app.js` | Interface: login, list, selection, zoom and dialogs |
+| `ui/app.css` | Layout and components; default design tokens |
+| `ui/skins/` | One CSS file per skin or family |
 
-Cada capa ignora a las de arriba: `discord_api.py` no sabe nada de tareas ni
-de interfaz, y `worker.py` no sabe nada de la ventana. El worker avisa con
-`emit(kind, **datos)` y la interfaz recoge esos eventos con `poll_events()`.
+Each layer ignores the ones above it: `discord_api.py` knows nothing about
+tasks or the interface, and `worker.py` knows nothing about the window. The
+worker reports with `emit(kind, **data)` and the interface collects those
+events with `poll_events()`.
 
-| Evento | Datos | Cuándo |
+| Event | Data | When |
 | --- | --- | --- |
-| `list_loading` | `mode` | Empieza a cargarse la lista |
-| `list_ready` | `mode`, `items` | Lista cargada |
-| `log` | `text` | Línea para el registro |
-| `progress` | `current`, `total` | Avance del borrado |
-| `error` | `message` | Algo falló |
-| `finished` | — | La tarea terminó, siempre, incluso tras un error |
+| `list_loading` | `mode` | The list starts loading |
+| `list_ready` | `mode`, `items` | List loaded |
+| `log` | `text` | A line for the log |
+| `progress` | `current`, `total` | Deletion progress |
+| `error` | `message` | Something failed |
+| `finished` | — | The task ended, always, even after an error |
 
-### Estructura del repositorio
+### Repository layout
 
 ```text
 discord-dm-cleaner/
-├── main.pyw              Arranque
-├── bridge.py             Puente interfaz ↔ Python
-├── worker.py             Tareas y progreso
-├── discord_api.py        Cliente de la API de Discord
-├── tokens.py             Detección y descifrado de tokens
-├── settings.py           Skins y preferencias
-├── requirements.txt      Dependencias de la app
-├── requirements-dev.txt  Más PyInstaller y Ruff
-├── pyproject.toml        Configuración de Ruff
-├── package.json          ESLint y Stylelint (solo desarrollo)
-├── eslint.config.js      Configuración de ESLint
-├── .stylelintrc.json     Configuración de Stylelint
+├── main.pyw              Startup
+├── bridge.py             Interface ↔ Python bridge
+├── worker.py             Tasks and progress
+├── discord_api.py        Discord API client
+├── tokens.py             Token detection and decryption
+├── settings.py           Skins and preferences
+├── requirements.txt      App dependencies
+├── requirements-dev.txt  Plus PyInstaller and Ruff
+├── pyproject.toml        Ruff configuration
+├── package.json          ESLint and Stylelint (development only)
+├── eslint.config.js      ESLint configuration
+├── .stylelintrc.json     Stylelint configuration
 ├── tests/
-│   ├── test_pure.py      Tests de funciones puras
-│   └── test_borrado.py   Tests del bucle de borrado
+│   ├── test_pure.py      Pure function tests
+│   └── test_borrado.py   Deletion loop tests
 ├── ui/
 │   ├── index.html
 │   ├── app.js
 │   ├── app.css
 │   └── skins/            aero, aero-night, aero-day, frutiger-night,
 │                         frutiger-evil, vectordelia, glass, win95
-└── images/               Capturas del README
+├── images/               README screenshots
+├── README.md             English README
+└── README.es.md          Spanish README
 ```
 
 ### Tests
 
-Ninguno necesita red ni ventana:
+None of them need the network or a window:
 
-- `test_pure.py`: funciones puras. IDs de Discord, nombres y avatares de DMs
-  y grupos, resultados de la búsqueda, avatares por defecto, niveles de zoom
-  y descifrado AES de tokens.
-- `test_borrado.py`: el bucle de borrado con una API de Discord falsa.
-  Páginas, mensajes de sistema, borrados fallidos, esperas por límite,
-  ajuste del total, Detener y borrado por canal en servidores.
+- `test_pure.py`: pure functions. Discord IDs, DM and group chat names and
+  avatars, search results, default avatars, zoom levels and AES token
+  decryption.
+- `test_borrado.py`: the deletion loop against a fake Discord API. Pages,
+  system messages, failed deletions, rate-limit waits, total adjustment,
+  Stop and per-channel deletion in servers.
 
-Con las dependencias instaladas, desde la raíz del proyecto:
+With the dependencies installed, from the project root:
 
 ```powershell
 python -m unittest discover -s tests
@@ -544,151 +554,152 @@ python -m unittest discover -s tests
 
 ### Linters
 
-Cada lenguaje tiene el suyo:
+Each language has its own:
 
-| Lenguaje | Herramienta | Configuración |
+| Language | Tool | Configuration |
 | --- | --- | --- |
 | Python | [Ruff](https://docs.astral.sh/ruff/) | `pyproject.toml` |
 | JavaScript | [ESLint](https://eslint.org/) | `eslint.config.js` |
 | CSS | [Stylelint](https://stylelint.io/) | `.stylelintrc.json` |
-| Markdown | [markdownlint](https://github.com/DavidAnson/markdownlint-cli2) | Reglas por defecto |
+| Markdown | [markdownlint](https://github.com/DavidAnson/markdownlint-cli2) | Default rules |
 
-Ruff se instala con `requirements-dev.txt`. ESLint y Stylelint necesitan
-[Node.js](https://nodejs.org/) solo para desarrollar; la app no usa Node:
+Ruff is installed with `requirements-dev.txt`. ESLint and Stylelint need
+[Node.js](https://nodejs.org/) for development only; the app doesn't use
+Node:
 
 ```powershell
 pip install -r requirements-dev.txt
 npm install
 ```
 
-Para pasarlos todos:
+To run them all:
 
 ```powershell
 ruff check .
 npm run lint
-npx markdownlint-cli2 README.md
+npx markdownlint-cli2 README.md README.es.md
 ```
 
-`ruff check --fix .` y `npx stylelint "ui/**/*.css" --fix` corrigen solos lo
-que es mecánico. Las reglas se han ajustado al estilo del proyecto: líneas
-de hasta 110 caracteres en Python, transparencias como número (`.5`) y
-bloques CSS compactos sin líneas en blanco obligatorias.
+`ruff check --fix .` and `npx stylelint "ui/**/*.css" --fix` fix the
+mechanical issues on their own. The rules are tuned to the project's style:
+lines up to 110 characters in Python, alpha values as numbers (`.5`) and
+compact CSS blocks without mandatory blank lines.
 
-### Contribuir
+### Contributing
 
-- Pasa los [linters](#linters) y los [tests](#tests) antes de enviar cambios.
-- El código, los comentarios, los mensajes de la interfaz y los commits van
-  en **español**.
-- Mantén la separación de capas: nada de red fuera de `discord_api.py` y
-  `tokens.py`, y nada de interfaz fuera de `ui/`.
-- Para un skin nuevo, sigue [Crear tu propio skin](#crear-tu-propio-skin) y
-  añade su captura a `images/skins/` (1000 × 700, con datos de ejemplo).
+- Run the [linters](#linters) and the [tests](#tests) before sending
+  changes.
+- Code, comments, interface text and commits are written in **Spanish**.
+- If you change the README, update the Spanish version (`README.es.md`)
+  too.
+- Keep the layers apart: no networking outside `discord_api.py` and
+  `tokens.py`, and no interface code outside `ui/`.
+- For a new skin, follow [Creating your own skin](#creating-your-own-skin)
+  and add its screenshot to `images/skins/` (1000 × 700, with sample data).
 
 ---
 
-## Resolución de problemas
+## Troubleshooting
 
-### No se encuentra el token
+### The token isn't found
 
-Si ves "No se encontró ningún token activo en el equipo":
+If you see "No se encontró ningún token activo en el equipo" (*no active
+token was found on this computer*):
 
-- Asegúrate de que la **app de escritorio de Discord** está instalada y con
-  **sesión iniciada**.
-- Cierra y vuelve a abrir Discord y reintenta.
-- Como alternativa, **introduce el token a mano** en la ventana de login.
-- La detección no funciona con Discord en el **navegador**, solo con la app de
-  escritorio.
+- Make sure the **Discord desktop app** is installed and **logged in**.
+- Close and reopen Discord, then try again.
+- Alternatively, **enter the token by hand** in the login window.
+- Detection doesn't work with Discord in the **browser**, only with the
+  desktop app.
 
-### Falta el módulo win32crypt
+### The win32crypt module is missing
 
-Si ves `ModuleNotFoundError: No module named 'win32crypt'`:
+If you see `ModuleNotFoundError: No module named 'win32crypt'`:
 
-- Falta `pywin32`: `pip install pywin32`.
-- Si sigue fallando tras instalarlo, ejecuta el post-instalador:
+- `pywin32` is missing: `pip install pywin32`.
+- If it still fails after installing it, run the post-install script:
 
   ```powershell
   python .venv\Scripts\pywin32_postinstall.py -install
   ```
 
-### Falta el módulo Crypto
+### The Crypto module is missing
 
-Si ves `ModuleNotFoundError: No module named 'Crypto'`:
+If you see `ModuleNotFoundError: No module named 'Crypto'`:
 
-- Instala **pycryptodome** (no `pycrypto`, que está obsoleto):
+- Install **pycryptodome** (not `pycrypto`, which is obsolete):
   `pip install pycryptodome`.
-- Si tienes `crypto` o `pycrypto` antiguos que entran en conflicto,
-  desinstálalos primero:
+- If old `crypto` or `pycrypto` packages conflict with it, uninstall them
+  first:
 
   ```powershell
   pip uninstall crypto pycrypto -y
   pip install pycryptodome
   ```
 
-### Las dependencias no instalan
+### Dependencies won't install
 
-- Comprueba la versión de Python: `python --version` debe ser **3.10** o
-  superior.
-- Actualiza pip: `python -m pip install --upgrade pip`.
+- Check your Python version: `python --version` must be **3.10** or later.
+- Upgrade pip: `python -m pip install --upgrade pip`.
 
-### La ventana no aparece
+### The window doesn't appear
 
-- Reinstala pywebview: `pip install --force-reinstall pywebview`.
-- La interfaz usa **Microsoft Edge WebView2**, que ya viene con Windows 10 y
-  11. Si falta, instala el *WebView2 Runtime* de Microsoft.
+- Reinstall pywebview: `pip install --force-reinstall pywebview`.
+- The interface uses **Microsoft Edge WebView2**, which ships with Windows
+  10 and 11. If it's missing, install Microsoft's *WebView2 Runtime*.
 
-### Muchos avisos de límite o va lento
+### Many rate-limit warnings or it's slow
 
-- Es el comportamiento normal: la app frena sola para respetar a Discord.
-- Para reducirlos, **baja `PARALLEL_DMS`** (ver
-  [Ajustes de velocidad](#ajustes-de-velocidad)).
+- That's expected: the app slows down on its own to respect Discord.
+- To reduce them, **lower `PARALLEL_DMS`** (see
+  [Speed settings](#speed-settings)).
 
-### Discord está indexando el chat
+### Discord is indexing the chat
 
-Si ves "Discord está indexando este servidor/chat...":
+If you see "Discord está indexando este servidor/chat..." (*Discord is
+indexing this server/chat*):
 
-- Discord aún no tiene indexados los mensajes de ese chat. La app **espera y
-  reintenta sola**; solo tienes que darle tiempo (pasa más en servidores
-  nuevos o muy grandes).
+- Discord hasn't indexed that chat's messages yet. The app **waits and
+  retries on its own**; just give it time (it happens more in new or very
+  large servers).
 
-### Hay mensajes que no se borran
+### Some messages aren't deleted
 
-- Es esperable: no se pueden borrar los de **hilos archivados o bloqueados**,
-  los de **canales a los que ya no tienes acceso** ni los **mensajes de
-  sistema** (avisos de llamadas, de que te uniste, etc.). La app los marca
-  como procesados y sigue.
-- Solo encuentra mensajes de servidores en los que **sigues dentro**. Si te
-  fuiste de un servidor, tendrías que volver a entrar para borrar tus mensajes
-  de allí.
+- That's expected: messages in **archived or locked threads**, in
+  **channels you no longer have access to** and **system messages** (call
+  notices, join notices, etc.) can't be deleted. The app marks them as
+  processed and moves on.
+- It only finds messages in servers you are **still a member of**. If you
+  left a server, you would have to rejoin it to delete your messages there.
 
-### El antivirus bloquea el .exe
+### The antivirus blocks the .exe
 
-- Falso positivo (ver la nota en
-  [Crear un ejecutable](#crear-un-ejecutable-exe)). Constrúyelo tú desde el
-  código o ejecuta con `python main.pyw`.
+- False positive (see the note in
+  [Building an executable](#building-an-executable-exe)). Build it yourself
+  from source or run it with `python main.pyw`.
 
-### La ventana no se mueve o no puedo redimensionarla
+### I can't move or resize the window
 
-- La ventana usa barra de título propia: **arrástrala desde la franja
-  superior** para moverla y **desde los bordes o esquinas** para
-  redimensionar. Doble clic en la barra para maximizar.
-
----
-
-## Aviso legal
-
-Esta herramienta es para **uso personal** y solo borra **tus propios
-mensajes**.
-
-Automatizar una cuenta de usuario (self-bot) **va en contra de los Términos de
-Servicio de Discord**, independientemente de lo seguro que sea el programa en
-tu equipo. Usar esta herramienta puede hacer que Discord **marque o sancione
-tu cuenta**. **La usas bajo tu propia responsabilidad.** Los autores no se
-hacen responsables del mal uso ni de las consecuencias sobre tu cuenta.
+- The window uses its own title bar: **drag it from the top strip** to move
+  it and **from the edges or corners** to resize it. Double-click the bar
+  to maximize.
 
 ---
 
-## Licencia y créditos
+## Legal notice
 
-Proyecto bajo licencia **MIT**; consulta el archivo [LICENSE](LICENSE).
+This tool is for **personal use** and only deletes **your own messages**.
 
-**Desarrollado por:** PelayoPS
+Automating a user account (self-bot) **is against Discord's Terms of
+Service**, no matter how safe the program is on your computer. Using this
+tool may get your account **flagged or banned** by Discord. **Use it at your
+own risk.** The authors are not responsible for misuse or for any
+consequences to your account.
+
+---
+
+## License and credits
+
+Licensed under **MIT**; see the [LICENSE](LICENSE) file.
+
+**Developed by:** PelayoPS

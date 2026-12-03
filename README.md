@@ -255,17 +255,23 @@ el progreso y scanlines de monitor CRT.
 
 ![Skin Frutiger Evil](images/skins/frutiger-evil.png)
 
-#### Frutiger Metro
+#### Frutiger Metro (Vectordelia)
 
-El salto de Aero al diseño plano, como Windows 8, Windows Phone y Zune:
-bloques de color sólido, esquinas rectas, títulos grandes en Segoe UI Light y
-minúsculas, botones con borde blanco, avatares como tiles de colores y paneles
-que entran deslizándose. De Aero solo quedan unas estelas de luz en el fondo.
+Lo que en internet se conoce como "Frutiger Metro" es en realidad
+[Vectordelia](https://aesthetics.fandom.com/wiki/Vectordelia): el arte
+vectorial maximalista de 2005-2012 (anuncios de siluetas del iPod, dashboard
+de la Xbox 360, menús de Just Dance), no el Metro plano de Windows 8. Fondo
+negro con la paleta CMYK (cian, magenta, lima y naranja), rayos de sol que
+giran desde un punto central, enredaderas con espirales y chispas en las
+esquinas, círculos de rayas, burbujas glossy y tramas de puntos. Botones en
+píldora con reflejo, paneles con borde degradado que aparecen con un rebote,
+títulos en cursiva con sombra de color y progreso con los colores de la
+paleta y rayas que avanzan.
 
 ![Skin Frutiger Metro](images/skins/frutiger-metro.png)
 
-Los avisos y confirmaciones son una franja que cruza la ventana de lado a
-lado, como los diálogos de Windows 8:
+Los avisos y confirmaciones son una tarjeta con borde degradado y rayos en
+la esquina:
 
 ![Diálogo en Frutiger Metro](images/skins/frutiger-metro-dialog.png)
 
@@ -333,11 +339,12 @@ La **familia** agrupa skins que comparten estructura. Los cuatro de tipo Aero
 su fondo:
 
 - **Skin de la familia Aero:** copia `aero-night.css` y cambia la paleta.
-- **Skin de la familia Metro:** en `ui/skins/metro.css`, añade un bloque
-  `[data-skin="..."]` que solo defina `--metro-accent` y
-  `--metro-accent-dark`, por ejemplo para un Metro magenta o lima.
+- **Skin de la familia Vectordelia:** en `ui/skins/vectordelia.css`, añade
+  un bloque `[data-skin="..."]` que solo defina su paleta (`--vd-cyan`,
+  `--vd-magenta`, `--vd-lime`, `--vd-orange` y `--vd-ink`), por ejemplo una
+  versión pastel o una "grunge" en negro y rojo.
 - **Skin con estructura propia:** usa una familia nueva, como hacen `glass`,
-  `metro` y `win95`.
+  `vectordelia` y `win95`.
 
 ---
 

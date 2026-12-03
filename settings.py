@@ -13,7 +13,7 @@ SKINS = {
     "aero-sky": ("Frutiger Aero (día)", "aero"),
     "frutiger-night": ("Frutiger Night", "aero"),
     "frutiger-evil": ("Frutiger Evil", "aero"),
-    "frutiger-metro": ("Frutiger Metro", "metro"),
+    "frutiger-metro": ("Frutiger Metro (Vectordelia)", "vectordelia"),
     "glass": ("Glassmorphism", "glass"),
     "win95": ("Windows 95", "win95"),
 }

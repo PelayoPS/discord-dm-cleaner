@@ -24,7 +24,7 @@
   [data-family="vectordelia"] {
     color-scheme: dark;
     --font: "Trebuchet MS", "Segoe UI", system-ui, sans-serif;
-    --text: #ffffff;
+    --text: #fff;
     --text-muted: #b4b4c0;
     --accent: var(--vd-cyan);
     --danger: #ff2d6f;
@@ -43,17 +43,17 @@
     --control-hover-bg: var(--vd-gloss), linear-gradient(#55555f, #16161c);
     --control-active-bg: linear-gradient(#0c0c10, #2a2a32);
     --control-border: rgb(255 255 255 / .55);
-    --field-bg: #ffffff;
+    --field-bg: #fff;
     --field-border: rgb(255 255 255 / .14);
     --list-bg: rgb(0 0 0 / .5);
     --item-hover-bg: rgb(255 255 255 / .08);
     --item-selected-bg: var(--vd-gloss), linear-gradient(90deg, #0083c4, #c4007f);
     --item-selected-border: rgb(255 255 255 / .7);
-    --item-selected-text: #ffffff;
+    --item-selected-text: #fff;
     --progress-track: #000;
     --progress-fill: var(--vd-rainbow);
     --titlebar-bg: #000;
-    --titlebar-text: #ffffff;
+    --titlebar-text: #fff;
     --caption-hover-bg: rgb(0 200 255 / .3);
     --caption-close-hover-bg: var(--danger);
     --dialog-backdrop: rgb(0 0 0 / .65);
@@ -86,7 +86,7 @@
 
     /* Títulos en cursiva gorda con la sombra de color desplazada */
     & .section-title {
-      color: #ffffff;
+      color: #fff;
       font-size: 21px; font-weight: 800; font-style: italic; line-height: 1.15;
       letter-spacing: -.01em;
       text-shadow: 2px 2px 0 var(--vd-cyan), 4px 4px 0 rgb(0 0 0 / .6);
@@ -138,8 +138,8 @@
 
     /* Campos blancos en píldora con texto negro */
     & .field {
-      color: #000000;
-      border: 2px solid #ffffff;
+      color: #000;
+      border: 2px solid #fff;
       padding-inline: 14px;
       &::placeholder { color: #66666e; }
       &:focus-visible { border-color: var(--vd-magenta); box-shadow: 0 0 0 3px color-mix(in srgb, var(--vd-magenta) 45%, transparent); }

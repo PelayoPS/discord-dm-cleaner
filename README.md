@@ -508,9 +508,14 @@ discord-dm-cleaner/
 ├── tokens.py             Detección y descifrado de tokens
 ├── settings.py           Skins y preferencias
 ├── requirements.txt      Dependencias de la app
-├── requirements-dev.txt  Más PyInstaller
+├── requirements-dev.txt  Más PyInstaller y Ruff
+├── pyproject.toml        Configuración de Ruff
+├── package.json          ESLint y Stylelint (solo desarrollo)
+├── eslint.config.js      Configuración de ESLint
+├── .stylelintrc.json     Configuración de Stylelint
 ├── tests/
-│   └── test_pure.py      Tests de funciones puras
+│   ├── test_pure.py      Tests de funciones puras
+│   └── test_borrado.py   Tests del bucle de borrado
 ├── ui/
 │   ├── index.html
 │   ├── app.js
@@ -522,17 +527,56 @@ discord-dm-cleaner/
 
 ### Tests
 
-Hay tests de las funciones puras, que no necesitan red ni ventana: IDs de
-Discord, nombres y avatares de DMs y grupos, resultados de la búsqueda,
-avatares por defecto, niveles de zoom y descifrado AES de tokens. Con las
-dependencias instaladas, desde la raíz del proyecto:
+Ninguno necesita red ni ventana:
+
+- `test_pure.py`: funciones puras. IDs de Discord, nombres y avatares de DMs
+  y grupos, resultados de la búsqueda, avatares por defecto, niveles de zoom
+  y descifrado AES de tokens.
+- `test_borrado.py`: el bucle de borrado con una API de Discord falsa.
+  Páginas, mensajes de sistema, borrados fallidos, esperas por límite,
+  ajuste del total, Detener y borrado por canal en servidores.
+
+Con las dependencias instaladas, desde la raíz del proyecto:
 
 ```powershell
 python -m unittest discover -s tests
 ```
 
+### Linters
+
+Cada lenguaje tiene el suyo:
+
+| Lenguaje | Herramienta | Configuración |
+| --- | --- | --- |
+| Python | [Ruff](https://docs.astral.sh/ruff/) | `pyproject.toml` |
+| JavaScript | [ESLint](https://eslint.org/) | `eslint.config.js` |
+| CSS | [Stylelint](https://stylelint.io/) | `.stylelintrc.json` |
+| Markdown | [markdownlint](https://github.com/DavidAnson/markdownlint-cli2) | Reglas por defecto |
+
+Ruff se instala con `requirements-dev.txt`. ESLint y Stylelint necesitan
+[Node.js](https://nodejs.org/) solo para desarrollar; la app no usa Node:
+
+```powershell
+pip install -r requirements-dev.txt
+npm install
+```
+
+Para pasarlos todos:
+
+```powershell
+ruff check .
+npm run lint
+npx markdownlint-cli2 README.md
+```
+
+`ruff check --fix .` y `npx stylelint "ui/**/*.css" --fix` corrigen solos lo
+que es mecánico. Las reglas se han ajustado al estilo del proyecto: líneas
+de hasta 110 caracteres en Python, transparencias como número (`.5`) y
+bloques CSS compactos sin líneas en blanco obligatorias.
+
 ### Contribuir
 
+- Pasa los [linters](#linters) y los [tests](#tests) antes de enviar cambios.
 - El código, los comentarios, los mensajes de la interfaz y los commits van
   en **español**.
 - Mantén la separación de capas: nada de red fuera de `discord_api.py` y

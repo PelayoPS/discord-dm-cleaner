@@ -28,7 +28,7 @@ DPAPI_PREFIX_LEN = 5
 
 # Los tokens cifrados van marcados con este prefijo, seguido del blob AES-GCM en
 # base64: 3 bytes de versión ("v10"), 12 de nonce, el texto cifrado y 16 de tag.
-ENCRYPTED_TOKEN_MARKER = "dQw4w9WgXcQ:"
+ENCRYPTED_TOKEN_MARKER = "dQw4w9WgXcQ:"  # noqa: S105 - prefijo fijo de Discord, no una credencial
 GCM_VERSION_LEN = 3
 GCM_NONCE_LEN = 12
 GCM_TAG_LEN = 16

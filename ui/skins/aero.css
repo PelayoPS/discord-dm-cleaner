@@ -26,6 +26,7 @@
       backdrop-filter: blur(20px) saturate(170%);
       border-bottom: 1px solid var(--aero-frame);
       box-shadow: inset 0 1px 0 rgb(255 255 255 / .35);
+      padding-right: 8px;
     }
     & :is(.app-title, .dialog-title) {
       color: var(--aero-title-text);
@@ -55,7 +56,6 @@
       }
     }
     & .dialog .caption-btn.close { border-bottom-left-radius: 6px; border-left: 1px solid var(--aero-caption-edge); }
-    & .titlebar { padding-right: 8px; }
 
     & .skin-select {
       background: var(--gloss-soft), var(--aero-field);

@@ -20,21 +20,21 @@
     --aero-titlebar: linear-gradient(rgb(255 255 255 / .6), rgb(190 232 255 / .45));
     --aero-title-text: #064a74;
     --aero-title-halo: rgb(255 255 255 / .95);
-    --aero-title-ink: #ffffff;
+    --aero-title-ink: #fff;
     --aero-heading: #075d93;
     --aero-caption: linear-gradient(rgb(255 255 255 / .75), rgb(170 220 245 / .7));
-    --aero-caption-hover: linear-gradient(#ffffff, #8fd6ff);
+    --aero-caption-hover: linear-gradient(#fff, #8fd6ff);
     --aero-caption-edge: rgb(60 140 190 / .55);
     --aero-caption-ink: #0a4567;
 
     --aero-btn-top: #e6f8ff;
-    --aero-btn-hover-top: #ffffff;
+    --aero-btn-hover-top: #fff;
     --aero-btn-bottom: #48b8ee;
     --aero-btn-edge: #2a8cc4;
     --aero-btn-text: #04304a;
     --aero-btn-text-shadow: 0 1px 0 rgb(255 255 255 / .7);
     --aero-danger-top: #fff0ea;
-    --aero-danger-hover-top: #ffffff;
+    --aero-danger-hover-top: #fff;
     --aero-danger-bottom: #f2856a;
     --aero-danger-edge: #c7563a;
     --aero-danger-glow: rgb(255 130 100 / .6);

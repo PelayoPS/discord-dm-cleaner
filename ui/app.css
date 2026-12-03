@@ -73,6 +73,7 @@
   [hidden] { display: none !important; }
 
   html, body { height: 100%; margin: 0; }
+  /* stylelint-disable-next-line no-duplicate-selectors -- arriba van los tokens; aquí, el aspecto */
   body {
     font: var(--font-size)/1.45 var(--font);
     color: var(--text);
@@ -89,7 +90,7 @@
   .warning-fill { fill: var(--warning-fill, #ffd24a); stroke: var(--warning-edge, #000);
                   stroke-width: 1.5; stroke-linejoin: round; }
   .warning-mark { fill: none; stroke: var(--warning-mark, #000); stroke-width: 3; stroke-linecap: round; }
-  .icon { width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 1.6;
+  .icon { width: 1em; height: 1em; fill: none; stroke: currentcolor; stroke-width: 1.6;
           stroke-linecap: round; stroke-linejoin: round; flex: none; }
 
   @media (prefers-reduced-motion: reduce) {
@@ -309,7 +310,7 @@
   .channels .list { flex: 1; }
   .header-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   .side { display: flex; flex-direction: column; gap: 14px; min-height: 0; }
-  .actions { flex-direction: row; flex-wrap: wrap; gap: 10px; & .btn { flex: 1 1 auto; } }
+  .actions { flex-flow: row wrap; gap: 10px; & .btn { flex: 1 1 auto; } }
   .log-panel {
     flex: 1;
     & .list { flex: 1; user-select: text; font-family: "Cascadia Mono", Consolas, monospace; font-size: 12px; }

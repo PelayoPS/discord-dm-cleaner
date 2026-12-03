@@ -16,6 +16,7 @@ Eventos que emite el worker:
 import asyncio
 import threading
 import traceback
+from dataclasses import dataclass
 
 import aiohttp
 
@@ -111,6 +112,15 @@ async def _search_total(search):
     return None if result is None else result[0]
 
 
+@dataclass
+class _Tally:
+    """Recuento propio de un DM o servidor mientras se borra. Hace falta
+    aparte de los totales del worker porque varios destinos se procesan en
+    paralelo y comparten esos totales."""
+    deleted: int = 0    # mensajes borrados
+    handled: int = 0    # mensajes procesados: borrados, fallidos o de sistema
+
+
 class DiscordWorker:
     """Ejecuta una tarea (cargar lista o borrar) en un hilo propio con su bucle
     asyncio. Solo hay una tarea a la vez; `stop()` la detiene cooperativamente."""
@@ -155,7 +165,7 @@ class DiscordWorker:
     def _run(self, mode, channels, delete_all):
         try:
             asyncio.run(self._run_task(mode, channels, delete_all))
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 - nada debe matar el hilo en silencio
             # Cualquier fallo inesperado se muestra en vez de matar el hilo en silencio.
             # La traza completa va a stderr para depurar; al usuario, solo el resumen.
             traceback.print_exc()
@@ -292,68 +302,71 @@ class DiscordWorker:
         servidores. search_fn(max_id) devuelve (total, mensajes) o None. En DMs
         se borra en un solo canal; en servidores se agrupa por canal y se borra
         en paralelo (cada canal tiene su propio límite). Devuelve cuántos se borraron."""
-        deleted = 0
+        prefix = f"[{label}] " if label else ""
+        tally = _Tally()
+        expected = self._target_totals.get(total_key)
         max_id = None
         seen = set()
-        prefix = f"[{label}] " if label else ""
-        # Contador propio: en paralelo varios canales comparten self._processed,
-        # así que restar el compartido daría un valor contaminado por los demás.
-        handled = 0
-        expected = self._target_totals.get(total_key)
-
-        async def delete_in_channel(channel_id, messages):
-            nonlocal deleted, handled
-            for message in messages:
-                if self._stop_requested:
-                    return
-                was_deleted, wait = await api.delete_message(channel_id, message["id"])
-                if was_deleted:
-                    deleted += 1
-                    self.total_deleted += 1
-                    preview = (message.get("content") or "[adjunto/embed]")[:MESSAGE_PREVIEW_CHARS]
-                    self._log(f"{prefix}✓ #{self.total_deleted} borrado: {preview}")
-                self._processed += 1
-                handled += 1
-                self._emit_progress()
-                # Respetar la espera que pidieron las cabeceras X-RateLimit
-                if wait > 0:
-                    await api.sleep(wait)
 
         self._log(f"{prefix}Buscando tus mensajes...")
         while not self._stop_requested:
             result = await search_fn(max_id)
             if result is None:
                 break
-            _, messages = result
-            messages = [m for m in messages if m["id"] not in seen]
+            messages = [m for m in result[1] if m["id"] not in seen]
             if not messages:
-                self._log(f"{prefix}No quedan más mensajes. Borrados {deleted}.")
+                self._log(f"{prefix}No quedan más mensajes. Borrados {tally.deleted}.")
                 break
             seen.update(m["id"] for m in messages)
             # Siguiente página: todo lo anterior al mensaje más antiguo de esta página
             max_id = min(messages, key=lambda m: int(m["id"]))["id"]
+            await self._delete_page(api, messages, total_key, group_by_channel, tally, prefix)
 
-            deletable = [m for m in messages if _is_deletable(m)]
-            # Los no borrables (llamadas, sistema...) también cuentan en el total
-            skipped = len(messages) - len(deletable)
-            self._processed += skipped
-            handled += skipped
+        self._settle_total(expected, tally)
+        return tally.deleted
+
+    async def _delete_page(self, api, messages, total_key, group_by_channel, tally, prefix):
+        """Borrar una página de resultados de búsqueda. Los mensajes de sistema
+        (llamadas, "se unió"...) no se borran, pero cuentan como procesados.
+        En servidores se agrupan por canal y cada canal va en paralelo."""
+        deletable = [m for m in messages if _is_deletable(m)]
+        self._mark_processed(tally, len(messages) - len(deletable))
+        if not group_by_channel:
+            await self._delete_in_channel(api, total_key, deletable, tally, prefix)
+            return
+        by_channel = {}
+        for message in deletable:
+            by_channel.setdefault(message["channel_id"], []).append(message)
+        await asyncio.gather(*(self._delete_in_channel(api, channel_id, channel_messages, tally, prefix)
+                               for channel_id, channel_messages in by_channel.items()))
+
+    async def _delete_in_channel(self, api, channel_id, messages, tally, prefix):
+        """Borrar `messages` de un canal uno a uno, respetando su límite."""
+        for message in messages:
+            if self._stop_requested:
+                return
+            was_deleted, wait = await api.delete_message(channel_id, message["id"])
+            if was_deleted:
+                tally.deleted += 1
+                self.total_deleted += 1
+                preview = (message.get("content") or "[adjunto/embed]")[:MESSAGE_PREVIEW_CHARS]
+                self._log(f"{prefix}✓ #{self.total_deleted} borrado: {preview}")
+            self._mark_processed(tally, 1)
+            # Respetar la espera que pidieron las cabeceras X-RateLimit
+            if wait > 0:
+                await api.sleep(wait)
+
+    def _mark_processed(self, tally, count):
+        """Sumar `count` mensajes procesados al total global y al del destino."""
+        self._processed += count
+        tally.handled += count
+        self._emit_progress()
+
+    def _settle_total(self, expected, tally):
+        """Si la búsqueda contó de más, ajustar el total para poder llegar al 100%."""
+        if expected is not None and not self._stop_requested and tally.handled < expected:
+            self._grand_total -= expected - tally.handled
             self._emit_progress()
-
-            if group_by_channel:
-                by_channel = {}
-                for message in deletable:
-                    by_channel.setdefault(message["channel_id"], []).append(message)
-                await asyncio.gather(*(delete_in_channel(channel_id, channel_messages)
-                                       for channel_id, channel_messages in by_channel.items()))
-            else:
-                await delete_in_channel(total_key, deletable)
-
-        # Si la búsqueda contó de más, ajustar el total para poder llegar al 100%
-        if expected is not None and not self._stop_requested and handled < expected:
-            self._grand_total -= expected - handled
-            self._emit_progress()
-        return deleted
 
     async def _clean_channel(self, api, channel_id, user_id, label=""):
         """Borrar los mensajes del usuario en un DM/canal (búsqueda por autor)."""
@@ -429,7 +442,8 @@ class DiscordWorker:
                     return
                 await delete_in(api, targets, user_id)
                 self._log((summary or self._summary)())
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001 - último recurso: el fallo se muestra en el registro
+                traceback.print_exc()
                 self._error(f"{failure}: {e}")
 
     def _summary(self):
@@ -448,7 +462,7 @@ class DiscordWorker:
 
     def _selected(self, targets, default_name, announcement):
         """Destinos elegidos en la interfaz, como `load_targets` de _run_deletion."""
-        async def load(api):
+        async def load(_api):
             self._log(announcement)
             return [{"id": t["id"], "name": t.get("name", default_name)} for t in targets]
         return load

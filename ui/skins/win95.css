@@ -19,9 +19,9 @@
     --pressed: inset -1px -1px #fff, inset 1px 1px var(--dark),
                inset -2px -2px var(--face-light), inset 2px 2px var(--shadow);
 
-    --text: #000000;
-    --text-muted: #000000;
-    --accent: #000000;
+    --text: #000;
+    --text-muted: #000;
+    --accent: #000;
     --window-bg: var(--face);
     --radius-panel: 0; --radius-control: 0; --radius-item: 0; --radius-avatar: 0;
     --duration: 0ms;
@@ -40,7 +40,7 @@
       background: var(--navy);
     }
     & :is(.app-title, .dialog-title) { color: #fff; font-weight: 700; letter-spacing: 0; }
-    --logo-fill: #ffff00;
+    --logo-fill: #ff0;
     & .logo { stroke: #000; }
 
     & .caption-btn {
@@ -102,7 +102,7 @@
     }
     & .avatar { width: 16px; height: 16px; background: var(--face); color: #000; font-size: 9px; }
     & .avatar.large { width: 20px; height: 20px; }
-    & .log-panel .list { font-family: "Fixedsys", "Courier New", monospace; font-size: 12px; }
+    & .log-panel .list { font-family: Fixedsys, "Courier New", monospace; font-size: 12px; }
 
     /* Progreso a bloques azul marino dentro de un hueco hundido */
     & .progress { height: 22px; background: #fff; border: 0; box-shadow: var(--sunken); }
@@ -142,7 +142,7 @@
     }
     & .dialog-body { padding: 14px 12px; }
     & .dialog-buttons { justify-content: center; padding: 0 12px 12px; & .btn { min-width: 75px; } }
-    --warning-fill: #ffff00; --warning-edge: #000; --warning-mark: #000;
+    --warning-fill: #ff0; --warning-edge: #000; --warning-mark: #000;
 
     & .scene { display: none; }
   }

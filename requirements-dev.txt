@@ -3,3 +3,6 @@
 
 # Solo para generar el ejecutable (.exe) con PyInstaller; la app no lo usa.
 pyinstaller==6.22.3
+
+# Linter de Python (configurado en pyproject.toml).
+ruff==0.17.6

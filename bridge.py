@@ -91,7 +91,7 @@ class AppBridge:
         para que el login distinga "no hay cuentas" de un fallo de verdad."""
         try:
             return {"accounts": asyncio.run(find_accounts())}
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 - el login debe mostrar el motivo, sea cual sea
             # La traza va a stderr para depurar; al usuario, el motivo.
             traceback.print_exc()
             return {"error": f"No se pudieron buscar los tokens: {e}"}

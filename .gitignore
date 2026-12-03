@@ -20,3 +20,6 @@ dist/
 *.swp
 .DS_Store
 Thumbs.db
+
+# Herramientas de desarrollo de Node (ESLint, Stylelint)
+node_modules/

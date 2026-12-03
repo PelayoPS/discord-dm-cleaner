@@ -31,7 +31,7 @@
     --aero-btn-hover-top: #64a8f0;
     --aero-btn-bottom: #0e2d55;
     --aero-btn-edge: #08203f;
-    --aero-btn-text: #ffffff;
+    --aero-btn-text: #fff;
     --aero-btn-text-shadow: 0 1px 1px rgb(0 0 0 / .6);
     --aero-danger-top: #c25a46;
     --aero-danger-hover-top: #e0735c;
@@ -51,7 +51,7 @@
     --aero-progress-track: rgb(0 8 20 / .7);
     --aero-progress-top: #9cf08a;
     --aero-progress-bottom: #1f9e12;
-    --aero-progress-text: #ffffff;
+    --aero-progress-text: #fff;
     --aero-dialog: rgb(10 32 64 / .7);
     --aero-backdrop: rgb(0 6 18 / .5);
     --aero-bubble-rim: rgb(127 219 255 / .55);

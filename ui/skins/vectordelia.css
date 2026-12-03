@@ -200,6 +200,7 @@
         pointer-events: none;
       }
       & .titlebar { background: var(--vd-rainbow) bottom / 100% 2px no-repeat; --titlebar-height: 40px; padding-left: 18px; }
+      & .caption-btn { width: 30px; height: 30px; margin-right: 8px; border-radius: 50%; }
     }
     & .dialog-title { font-size: 17px; font-weight: 800; font-style: italic; text-shadow: 2px 2px 0 var(--vd-magenta); }
 

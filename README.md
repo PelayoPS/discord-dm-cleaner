@@ -441,7 +441,8 @@ columns stack and a vertical scrollbar appears.
 
 ## Deletion pace
 
-Pick how much risk you want to take in the **Deletion pace** dropdown, below the delete buttons. The chosen pace is explained
+Pick how much risk you want to take in the **Deletion pace** dropdown,
+below the delete buttons. The chosen pace is explained
 underneath and remembered for next time. It can't be changed while
 deleting.
 
@@ -515,7 +516,7 @@ bridge.py ───────────────────────�
 | `discord_api.py` | Discord requests, retries and rate limits; network only |
 | `tokens.py` | Finds and decrypts tokens; sole user of Windows libraries |
 | `settings.py` | Skins, paces and preferences (language, skin, zoom and pace) |
-| `i18n.py` | Python's texts (log, errors, skin and pace names) in each language |
+| `i18n.py` | Python's texts (log, errors, skin and pace names) |
 | `ui/app.js` | Interface: login, list, selection, zoom, language and dialogs |
 | `ui/i18n.js` | The interface's texts in each language |
 | `ui/app.css` | Layout and components; default design tokens |
@@ -628,7 +629,8 @@ compact CSS blocks without mandatory blank lines.
 - Keep the layers apart: no networking outside `discord_api.py` and
   `tokens.py`, and no interface code outside `ui/`.
 - For a new skin, follow [Creating your own skin](#creating-your-own-skin)
-  and add its screenshot to `images/skins/` (1000 × 700, with sample data).
+  and add its screenshots to `images/skins/` (1000 × 700, with sample data):
+  `<slug>.png` in English and `<slug>.es.png` in Spanish.
 
 ---
 
@@ -685,7 +687,6 @@ If you see `ModuleNotFoundError: No module named 'Crypto'`:
 - That's expected: the app slows down on its own to respect Discord.
 - To reduce them, **pick a slower pace** (see
   [Deletion pace](#deletion-pace)).
-
 
 ### Discord is indexing the chat
 

@@ -11,7 +11,7 @@ backend Python, unidos con pywebview.
 ![Plataforma](https://img.shields.io/badge/SO-Windows_10_|_11-0a7d55)
 ![Licencia](https://img.shields.io/badge/Licencia-MIT-yellow)
 
-![Interfaz de Discord Evil](images/gui.png)
+![Interfaz de Discord Evil](images/gui.es.png)
 
 > El repositorio se llama `discord-dm-cleaner`; la aplicación, **Discord
 > Evil**. Son lo mismo.
@@ -239,7 +239,6 @@ espera entre borrados (ver [Ritmo de borrado](#ritmo-de-borrado)).
 En el **Registro** ves cada paso y en la **barra de progreso**, el avance
 real.
 
-
 ### Selección en la lista
 
 | Acción | Cómo |
@@ -308,14 +307,14 @@ cintas de aurora en movimiento, paneles de cristal esmerilado, botones glossy
 en forma de píldora, botón de cerrar rojo de Windows 7 y la barra de progreso
 verde de Vista.
 
-![Skin Frutiger Aero (noche)](images/skins/dark-aero.png)
+![Skin Frutiger Aero (noche)](images/skins/dark-aero.es.png)
 
 ### Frutiger Aero (día)
 
 Cielo azul con sol y rayos de luz, colinas verdes brillantes, botones aqua
 glossy y burbujas transparentes subiendo.
 
-![Skin Frutiger Aero (día)](images/skins/aero-sky.png)
+![Skin Frutiger Aero (día)](images/skins/aero-sky.es.png)
 
 ### Frutiger Night
 
@@ -324,7 +323,7 @@ refleja en un suelo pulido, luces de bokeh que flotan y titilan, y brillos
 azul eléctrico y violeta. El cristal está menos esmerilado que en los demás
 Aero para que la ciudad se vea a través de los paneles.
 
-![Skin Frutiger Night](images/skins/frutiger-night.png)
+![Skin Frutiger Night](images/skins/frutiger-night.es.png)
 
 ### Frutiger Evil
 
@@ -333,7 +332,7 @@ respira, burbujas que se deforman, título de neón que parpadea, botones de
 borrar rojo sangre, rayas de peligro en el progreso y scanlines de monitor
 CRT.
 
-![Skin Frutiger Evil](images/skins/frutiger-evil.png)
+![Skin Frutiger Evil](images/skins/frutiger-evil.es.png)
 
 ### Frutiger Metro (Vectordelia)
 
@@ -352,26 +351,26 @@ de la Xbox 360, menús de Just Dance), no el Metro plano de Windows 8.
   degradado de cian a magenta y una barra que va mostrando la paleta con
   rayas que avanzan.
 
-![Skin Frutiger Metro (Vectordelia)](images/skins/frutiger-metro.png)
+![Skin Frutiger Metro (Vectordelia)](images/skins/frutiger-metro.es.png)
 
 Los avisos y confirmaciones son una tarjeta con borde degradado y rayos en la
 esquina:
 
-![Diálogo en Vectordelia](images/skins/frutiger-metro-dialog.png)
+![Diálogo en Vectordelia](images/skins/frutiger-metro-dialog.es.png)
 
 ### Glassmorphism
 
 Manchas de color vivo que flotan detrás de paneles de cristal esmerilado con
 desenfoque real, bordes finos de luz y texto blanco.
 
-![Skin Glassmorphism](images/skins/glass.png)
+![Skin Glassmorphism](images/skins/glass.es.png)
 
 ### Windows 95
 
 Gris clásico con biseles 3D, barra de título azul marino, foco con línea de
 puntos, scrollbars con trama y flechas y progreso a bloques. Sin animaciones.
 
-![Skin Windows 95](images/skins/win95.png)
+![Skin Windows 95](images/skins/win95.es.png)
 
 ### Animaciones reducidas
 
@@ -511,7 +510,7 @@ bridge.py ───────────────────────�
 | `discord_api.py` | Peticiones a Discord, reintentos y límites; solo red |
 | `tokens.py` | Busca y descifra tokens; único que usa librerías de Windows |
 | `settings.py` | Skins, ritmos y preferencias (idioma, skin, zoom y ritmo) |
-| `i18n.py` | Textos de Python (registro, errores, nombres de skins y ritmos) en cada idioma |
+| `i18n.py` | Textos de Python (registro, errores, skins y ritmos) |
 | `ui/app.js` | Interfaz: login, lista, selección, zoom, idioma y diálogos |
 | `ui/i18n.js` | Textos de la interfaz en cada idioma |
 | `ui/app.css` | Estructura y componentes; tokens de diseño por defecto |
@@ -622,7 +621,8 @@ bloques CSS compactos sin líneas en blanco obligatorias.
 - Mantén la separación de capas: nada de red fuera de `discord_api.py` y
   `tokens.py`, y nada de interfaz fuera de `ui/`.
 - Para un skin nuevo, sigue [Crear tu propio skin](#crear-tu-propio-skin) y
-  añade su captura a `images/skins/` (1000 × 700, con datos de ejemplo).
+  añade sus capturas a `images/skins/` (1000 × 700, con datos de ejemplo):
+  `<slug>.png` en inglés y `<slug>.es.png` en español.
 
 ---
 
@@ -681,7 +681,6 @@ Si ves `ModuleNotFoundError: No module named 'Crypto'`:
 - Es el comportamiento normal: la app frena sola para respetar a Discord.
 - Para reducirlos, **elige un ritmo más lento** (ver
   [Ritmo de borrado](#ritmo-de-borrado)).
-
 
 ### Discord está indexando el chat
 

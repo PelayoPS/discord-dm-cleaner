@@ -26,6 +26,16 @@
     <symbol id="i-zoom-out" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="M10.4 10.4 14 14M5 7h4"/></symbol>
     <symbol id="i-warning" viewBox="0 0 32 32"><path class="warning-fill" d="M16 3 30 28H2Z"/><path class="warning-mark" d="M16 12v7M16 23v.5"/></symbol>
     <symbol id="i-logo" viewBox="0 0 16 16"><circle class="logo-fill" cx="8" cy="8" r="6.5"/><path d="M5 9.5c1.6 1.4 4.4 1.4 6 0"/><path d="M5.5 6.2l1.6.8M10.5 6.2l-1.6.8"/></symbol>
+    <!-- Banderas del selector de idioma: #flag-<código del idioma> -->
+    <symbol id="flag-es" viewBox="0 0 30 20"><path fill="#c60b1e" d="M0 0h30v20H0z"/><path fill="#ffc400" d="M0 5h30v10H0z"/></symbol>
+    <symbol id="flag-en" viewBox="0 0 60 30" preserveAspectRatio="xMidYMid slice">
+      <clipPath id="flag-en-quarters"><path d="M30 15h30v15zv15H0zH0V0zV0h30z"/></clipPath>
+      <path fill="#012169" d="M0 0h60v30H0z"/>
+      <path stroke="#fff" stroke-width="6" d="M0 0l60 30m0-30L0 30"/>
+      <path stroke="#c8102e" stroke-width="4" d="M0 0l60 30m0-30L0 30" clip-path="url(#flag-en-quarters)"/>
+      <path stroke="#fff" stroke-width="10" d="M30 0v30M0 15h60"/>
+      <path stroke="#c8102e" stroke-width="6" d="M30 0v30M0 15h60"/>
+    </symbol>
   </svg>
 
   <!-- Fondo decorativo de cada skin (burbujas, aurora, manchas de color...) -->
@@ -47,22 +57,28 @@
       </span>
       <span class="spacer pywebview-drag-region"></span>
       <div class="zoom-control" role="group" aria-label="Zoom">
-        <button class="btn compact icon-only" id="zoom-out-btn" aria-label="Reducir zoom (Ctrl -)" title="Reducir zoom (Ctrl -)">
+        <button class="btn compact icon-only" id="zoom-out-btn" data-i18n-aria-label="zoom.out" data-i18n-title="zoom.out">
           <svg class="icon" aria-hidden="true"><use href="#i-zoom-out"/></svg>
         </button>
-        <button class="btn compact zoom-level" id="zoom-reset-btn" title="Restablecer zoom (Ctrl 0)">100 %</button>
-        <button class="btn compact icon-only" id="zoom-in-btn" aria-label="Aumentar zoom (Ctrl +)" title="Aumentar zoom (Ctrl +)">
+        <button class="btn compact zoom-level" id="zoom-reset-btn" data-i18n-title="zoom.reset">100 %</button>
+        <button class="btn compact icon-only" id="zoom-in-btn" data-i18n-aria-label="zoom.in" data-i18n-title="zoom.in">
           <svg class="icon" aria-hidden="true"><use href="#i-zoom-in"/></svg>
         </button>
       </div>
-      <select class="skin-select" id="skin-select" aria-label="Skin de la app" hidden></select>
-      <button class="caption-btn" id="minimize-btn" aria-label="Minimizar" title="Minimizar">
+      <div class="titlebar-prefs">
+        <label class="language-picker">
+          <svg class="flag" id="language-flag" aria-hidden="true"><use href="#flag-es"/></svg>
+          <select class="titlebar-select" id="language-select" data-i18n-aria-label="language.label"></select>
+        </label>
+        <select class="titlebar-select" id="skin-select" data-i18n-aria-label="skin.label" hidden></select>
+      </div>
+      <button class="caption-btn" id="minimize-btn" data-i18n-aria-label="window.minimize" data-i18n-title="window.minimize">
         <svg class="icon" aria-hidden="true"><use href="#i-minimize"/></svg>
       </button>
-      <button class="caption-btn" id="maximize-btn" aria-label="Maximizar" title="Maximizar" hidden>
+      <button class="caption-btn" id="maximize-btn" hidden>
         <svg class="icon" aria-hidden="true"><use href="#i-maximize"/></svg>
       </button>
-      <button class="caption-btn close" id="close-btn" aria-label="Cerrar" title="Cerrar">
+      <button class="caption-btn close" id="close-btn" data-i18n-aria-label="window.close" data-i18n-title="window.close">
         <svg class="icon" aria-hidden="true"><use href="#i-close"/></svg>
       </button>
     </header>
@@ -70,16 +86,16 @@
     <!-- Login -->
     <section class="login zoomable scroll" id="login-view">
       <div class="login-content" id="login-content">
-        <label class="label" for="token-input">Introduce tu token de Discord o elige uno detectado:</label>
-        <input class="field" id="token-input" type="password" placeholder="Token de Discord" autocomplete="off" spellcheck="false">
-        <button class="btn primary" id="login-btn">Entrar</button>
+        <label class="label" for="token-input" data-i18n="login.tokenLabel"></label>
+        <input class="field" id="token-input" type="password" data-i18n-placeholder="login.tokenPlaceholder" autocomplete="off" spellcheck="false">
+        <button class="btn primary" id="login-btn" data-i18n="login.submit"></button>
         <div class="row">
-          <button class="btn" id="accounts-btn" aria-pressed="false" aria-controls="account-list">Tokens activos</button>
-          <button class="btn icon-only" id="reload-accounts-btn" aria-label="Volver a buscar tokens" title="Volver a buscar tokens" hidden>
+          <button class="btn" id="accounts-btn" aria-pressed="false" aria-controls="account-list" data-i18n="login.accounts"></button>
+          <button class="btn icon-only" id="reload-accounts-btn" data-i18n-aria-label="login.reloadAccounts" data-i18n-title="login.reloadAccounts" hidden>
             <svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg>
           </button>
         </div>
-        <ul class="list scroll token-list" id="account-list" aria-label="Cuentas detectadas" hidden></ul>
+        <ul class="list scroll token-list" id="account-list" data-i18n-aria-label="login.accountList" hidden></ul>
       </div>
     </section>
 
@@ -88,36 +104,36 @@
       <div class="main-layout">
         <section class="panel channels">
           <div class="header-row">
-            <h2 class="section-title" id="list-title">Lista de DMs</h2>
-            <button class="btn" id="mode-btn" title="Cambiar entre DMs y servidores">Servidores</button>
+            <h2 class="section-title" id="list-title"></h2>
+            <button class="btn" id="mode-btn" data-i18n-title="main.switchTip"></button>
           </div>
           <div class="loading" id="loading-label" role="status"></div>
-          <input class="field" id="search-input" type="search" placeholder="Buscar..." aria-label="Buscar en la lista" spellcheck="false">
+          <input class="field" id="search-input" type="search" data-i18n-placeholder="main.search" data-i18n-aria-label="main.searchLabel" spellcheck="false">
           <ul class="list scroll" id="channel-list" role="listbox" aria-labelledby="list-title" aria-multiselectable="true" tabindex="0"></ul>
         </section>
   
         <div class="side">
           <section class="panel actions">
-            <button class="btn danger" id="delete-btn" title="Borra los elementos seleccionados (elige varios con Ctrl o Shift)">Borrar</button>
-            <button class="btn danger" id="delete-all-btn">Borrar todo</button>
-            <button class="btn" id="reload-btn">Recargar</button>
-            <button class="btn" id="stop-btn" disabled>Detener</button>
+            <button class="btn danger" id="delete-btn" data-i18n="main.delete" data-i18n-title="main.deleteTip"></button>
+            <button class="btn danger" id="delete-all-btn" data-i18n="main.deleteAll"></button>
+            <button class="btn" id="reload-btn" data-i18n="main.reload"></button>
+            <button class="btn" id="stop-btn" data-i18n="main.stop" disabled></button>
           </section>
           <section class="panel pace-panel">
             <div class="pace-row">
-              <label class="label" for="pace-select">Ritmo de borrado</label>
+              <label class="label" for="pace-select" data-i18n="main.pace"></label>
               <select class="field" id="pace-select" aria-describedby="pace-hint"></select>
             </div>
             <p class="hint" id="pace-hint"></p>
           </section>
           <section class="panel">
-            <div class="progress" id="progress" role="progressbar" aria-label="Progreso del borrado" aria-valuemin="0" hidden>
+            <div class="progress" id="progress" role="progressbar" data-i18n-aria-label="main.progress" aria-valuemin="0" hidden>
               <div class="progress-fill"></div>
               <div class="progress-label" id="progress-label"></div>
             </div>
           </section>
           <section class="panel log-panel">
-            <h2 class="section-title" id="log-title">Registro</h2>
+            <h2 class="section-title" id="log-title" data-i18n="main.log"></h2>
             <ol class="list scroll" id="log-list" aria-labelledby="log-title" aria-live="polite"></ol>
           </section>
         </div>
@@ -134,7 +150,7 @@
   <dialog class="dialog zoomable" id="dialog" aria-labelledby="dialog-title">
     <div class="titlebar">
       <span class="dialog-title" id="dialog-title"></span>
-      <button class="caption-btn close" id="dialog-close-btn" aria-label="Cerrar" title="Cerrar">
+      <button class="caption-btn close" id="dialog-close-btn" data-i18n-aria-label="window.close" data-i18n-title="window.close">
         <svg class="icon" aria-hidden="true"><use href="#i-close"/></svg>
       </button>
     </div>
@@ -145,6 +161,7 @@
     <div class="dialog-buttons" id="dialog-buttons"></div>
   </dialog>
 
+  <script src="i18n.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

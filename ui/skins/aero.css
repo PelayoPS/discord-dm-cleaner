@@ -15,6 +15,7 @@
     --focus-ring: 0 0 0 2px var(--aero-glow), 0 0 12px var(--aero-glow);
     --gloss: linear-gradient(rgb(255 255 255 / .55) 0%, rgb(255 255 255 / .16) 48%, transparent 50%);
     --gloss-soft: linear-gradient(rgb(255 255 255 / .3) 0%, transparent 50%);
+    --titlebar-text: var(--aero-title-text);
 
     background: var(--aero-sky);
 
@@ -29,7 +30,6 @@
       padding-right: 8px;
     }
     & :is(.app-title, .dialog-title) {
-      color: var(--aero-title-text);
       text-shadow: 0 0 10px var(--aero-title-halo), 0 0 2px var(--aero-title-halo);
     }
     & .logo { stroke: var(--aero-title-ink); }
@@ -57,7 +57,7 @@
     }
     & .dialog .caption-btn.close { border-bottom-left-radius: 6px; border-left: 1px solid var(--aero-caption-edge); }
 
-    & .skin-select {
+    & .titlebar-select {
       background: var(--gloss-soft), var(--aero-field);
       border-color: var(--aero-edge);
       align-self: center;

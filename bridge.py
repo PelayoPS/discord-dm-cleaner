@@ -18,13 +18,15 @@ import traceback
 import webview
 from webview.window import FixPoint
 
+import i18n
 import settings
+from i18n import t
 from tokens import find_accounts
 from worker import DiscordWorker
 
 # Tamaños base de la ventana, en píxeles lógicos de pantalla. La interfaz los
 # ajusta al área de trabajo; el zoom no los cambia, solo escala el contenido.
-LOGIN_WIDTH = 374
+LOGIN_WIDTH = 400     # cabe la barra de título con el selector de idioma en todos los skins
 MAIN_MIN_SIZE = (1000, 700)     # tamaño mínimo legible de la ventana principal
 
 
@@ -34,6 +36,7 @@ class AppBridge:
         self._events = queue.SimpleQueue()
         self._worker = DiscordWorker(self._push_event)
         self._maximized = False
+        i18n.set_language(settings.load_language())
 
     def attach(self, window):
         """Asociar la ventana una vez creada (la ventana necesita el puente al
@@ -56,20 +59,35 @@ class AppBridge:
     # Estado y preferencias
     # ------------------------------------------------------------------
     def get_preferences(self):
-        """Todo lo que la interfaz necesita para arrancar: skins, zoom, ritmos
-        de borrado y tamaños."""
+        """Todo lo que la interfaz necesita para arrancar: idioma, skins, zoom,
+        ritmos de borrado y tamaños."""
         return {
+            **self._localized_options(),
+            "languages": [{"code": code, "name": name} for code, name in i18n.LANGUAGES.items()],
             "skin": settings.load_skin(),
-            "skins": [{"slug": slug, "name": name, "family": family}
-                      for slug, (name, family) in settings.SKINS.items()],
             "zoom": settings.load_zoom(),
             "zoom_levels": list(settings.ZOOM_LEVELS),
             "pace": settings.load_pace(),
-            "paces": [{"slug": slug, "name": name, "description": settings.describe_pace(pace)}
-                      for slug, (name, pace) in settings.PACES.items()],
             "login_width": LOGIN_WIDTH,
             "main_min_size": list(MAIN_MIN_SIZE),
         }
+
+    @staticmethod
+    def _localized_options():
+        """El idioma y las opciones cuyo texto depende de él (skins y ritmos)."""
+        return {
+            "language": i18n.current_language(),
+            "skins": [{"slug": slug, "name": t(f"skin.{slug}"), "family": family}
+                      for slug, family in settings.SKINS.items()],
+            "paces": [{"slug": slug, "name": t(f"pace.{slug}"), "description": settings.describe_pace(pace)}
+                      for slug, pace in settings.PACES.items()],
+        }
+
+    def set_language(self, language):
+        """Cambiar y recordar el idioma. Devuelve el idioma aplicado y las
+        opciones ya traducidas, para que la interfaz las vuelva a rotular."""
+        i18n.set_language(settings.save_language(language))
+        return self._localized_options()
 
     def set_skin(self, slug):
         return settings.save_skin(slug)
@@ -101,7 +119,7 @@ class AppBridge:
         except Exception as e:  # noqa: BLE001 - el login debe mostrar el motivo, sea cual sea
             # La traza va a stderr para depurar; al usuario, el motivo.
             traceback.print_exc()
-            return {"error": f"No se pudieron buscar los tokens: {e}"}
+            return {"error": t("error.find_accounts", error=e)}
 
     def login(self, token):
         """Entrar con `token`. Devuelve un mensaje de error, o None si vale.
@@ -110,7 +128,7 @@ class AppBridge:
         podía reaccionar al cambio y volver a encogerla)."""
         token = (token or "").strip().strip('"').strip("'")
         if not token:
-            return "Introduce un token o elige uno de la lista."
+            return t("error.empty_token")
         self._worker.set_token(token)
         return None
 

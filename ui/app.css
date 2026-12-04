@@ -129,6 +129,7 @@
   }
   .app-title {
     display: flex; align-items: center; gap: 8px;
+    white-space: nowrap;
     color: var(--titlebar-text);
     font-weight: 600; letter-spacing: .04em;
     & .logo { width: 16px; height: 16px; }
@@ -137,7 +138,7 @@
   /* Botones de título (minimizar, maximizar, cerrar), al estilo de Windows */
   .caption-btn {
     display: grid; place-items: center;
-    width: 46px; height: 100%;
+    width: 46px; height: 100%; flex: none;
     padding: 0; border: 0; border-radius: 0;
     color: var(--caption-text); background: var(--caption-bg);
     transition: background-color var(--duration) var(--ease-out);
@@ -147,7 +148,7 @@
   }
 
   .zoom-control {
-    display: flex; align-items: center; gap: 2px; margin-right: 6px;
+    display: flex; align-items: center; gap: 2px; margin-right: 6px; flex: none;
     & .zoom-level { min-width: 52px; font-variant-numeric: tabular-nums; }
   }
   .btn.compact {
@@ -155,8 +156,38 @@
     &.icon-only { width: 26px; padding: 0; & .icon { font-size: 14px; } }
   }
 
-  .skin-select {
-    height: 24px; padding: 0 8px; margin-right: 8px;
+  /* Idioma (siempre) y skin (solo en la ventana principal: en el login no cabe) */
+  .titlebar-prefs { display: flex; align-items: center; gap: 6px; margin-right: 8px; flex: none; }
+  .language-picker { display: flex; align-items: center; gap: 6px; }
+
+  /* En el login el nombre del idioma no cabe: queda la bandera con una
+     flecha, y el <select> va invisible encima para abrir la lista nativa
+     (y seguir manejándose con teclado y lector de pantalla). */
+  [data-view="login"] .language-picker {
+    position: relative;
+    height: 24px; padding: 0 5px; gap: 5px;
+    color: var(--titlebar-text);
+    border-radius: var(--radius-control);
+    &::after {
+      content: ""; margin-top: 4px;
+      border: 4px solid transparent; border-top-color: currentcolor;
+    }
+    &:hover { background: var(--caption-hover-bg); }
+    &:focus-within { box-shadow: var(--focus-ring); }
+    & .titlebar-select {
+      position: absolute; inset: 0;
+      width: 100%; height: 100%; margin: 0;
+      opacity: 0; cursor: pointer;
+    }
+  }
+  .flag {
+    width: 21px; height: 14px; flex: none;
+    border-radius: 2px; overflow: hidden;
+    box-shadow: 0 0 0 1px rgb(0 0 0 / .3);
+  }
+
+  .titlebar-select {
+    height: 24px; padding: 0 8px;
     color: var(--control-text); background: var(--control-bg);
     border: 1px solid var(--control-border); border-radius: var(--radius-control);
     & option { background: var(--window-bg); color: var(--text); }

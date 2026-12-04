@@ -22,6 +22,7 @@
     --text: #000;
     --text-muted: #000;
     --accent: #000;
+    --titlebar-text: #fff;
     --window-bg: var(--face);
     --radius-panel: 0; --radius-control: 0; --radius-item: 0; --radius-avatar: 0;
     --duration: 0ms;
@@ -39,7 +40,7 @@
       padding: 0 2px 0 3px; gap: 2px;
       background: var(--navy);
     }
-    & :is(.app-title, .dialog-title) { color: #fff; font-weight: 700; letter-spacing: 0; }
+    & :is(.app-title, .dialog-title) { font-weight: 700; letter-spacing: 0; }
     --logo-fill: #ff0;
     & .logo { stroke: #000; }
 
@@ -53,8 +54,10 @@
       &.close { margin-left: 2px; }
       &.close:hover { background: var(--face); color: #000; }
     }
-    & .skin-select {
-      height: 18px; margin-right: 4px; padding: 0 2px;
+    & .titlebar-prefs { gap: 4px; margin-right: 4px; }
+    & .flag { border-radius: 0; }
+    & .titlebar-select {
+      height: 18px; padding: 0 2px;
       color: #000; background: #fff; border: 0; box-shadow: var(--sunken);
       & option { background: #fff; color: #000; }
     }

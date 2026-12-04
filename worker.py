@@ -22,6 +22,7 @@ from dataclasses import dataclass
 import aiohttp
 
 from discord_api import ApiError, DiscordApi, group_icon, guild_icon, user_avatar
+from i18n import t, tn
 
 # Tipos de mensaje que el autor puede borrar: normal, respuesta y resultado de encuesta.
 # El resto (llamadas, "se unió", fijados...) son mensajes de sistema.
@@ -34,10 +35,7 @@ GROUP_CHANNEL = 3        # grupo de varios destinatarios
 
 MAX_GROUP_AVATARS = 4    # avatares que se combinan en el icono de un grupo sin icono
 MESSAGE_PREVIEW_CHARS = 40
-
-# Prefijo del error que se muestra si un borrado falla de forma inesperada
-DM_FAILURE = "Error durante el borrado de DMs"
-GUILD_FAILURE = "Error al borrar mensajes del servidor"
+GROUP_NAME_MEMBERS = 3   # miembros que se nombran en un grupo sin nombre
 
 # Errores de red al pedir una lista a Discord
 NETWORK_ERRORS = (aiohttp.ClientError, asyncio.TimeoutError, ValueError)
@@ -75,17 +73,23 @@ def _dm_name(channel):
     if ctype == DM_CHANNEL or (ctype == GUILD_TEXT_CHANNEL and len(recipients) == 1):
         if recipients:
             person = recipients[0]
-            return person.get("global_name") or person.get("username", "Usuario desconocido")
-        return "Usuario desconocido"
+            return person.get("global_name") or person.get("username", t("dm.unknown_user"))
+        return t("dm.unknown_user")
     if channel.get("name"):
         return channel["name"]
     if ctype == GROUP_CHANNEL and recipients:
-        names = [p.get("global_name") or p.get("username", "Unknown") for p in recipients[:3]]
-        name = f"Grupo: {', '.join(names)}"
-        if len(recipients) > 3:
-            name += f" +{len(recipients) - 3} más"
-        return name
-    return "Grupo desconocido" if ctype == GROUP_CHANNEL else "Chat de grupo"
+        return _group_name(recipients)
+    return t("dm.unknown_group") if ctype == GROUP_CHANNEL else t("dm.group_chat")
+
+
+def _group_name(recipients):
+    """Nombre de un grupo sin nombre: sus primeros miembros y cuántos más hay."""
+    names = ", ".join(p.get("global_name") or p.get("username", t("dm.unknown_member"))
+                      for p in recipients[:GROUP_NAME_MEMBERS])
+    others = len(recipients) - GROUP_NAME_MEMBERS
+    if others > 0:
+        return t("dm.group_members_more", names=names, count=others)
+    return t("dm.group_members", names=names)
 
 
 def _dm_avatars(channel):
@@ -200,7 +204,7 @@ class DiscordWorker:
             # Cualquier fallo inesperado se muestra en vez de matar el hilo en silencio.
             # La traza completa va a stderr para depurar; al usuario, solo el resumen.
             traceback.print_exc()
-            self._error(f"Error inesperado: {e}")
+            self._error(t("error.unexpected", error=e))
         finally:
             self._emit("finished")
 
@@ -246,9 +250,9 @@ class DiscordWorker:
         try:
             return [c for c in await api.dm_channels() if _is_dm_channel(c)]
         except ApiError as e:
-            self._error(f"No se pudo obtener la lista de DMs: {e}")
+            self._error(t("error.dm_list_refused", error=e))
         except NETWORK_ERRORS as e:
-            self._error(f"Error al obtener la lista de DMs: {e}")
+            self._error(t("error.dm_list_network", error=e))
         return None
 
     async def _fetch_guilds(self, api):
@@ -256,9 +260,9 @@ class DiscordWorker:
         try:
             return await api.guilds()
         except ApiError as e:
-            self._error(f"No se pudo obtener la lista de servidores: {e}")
+            self._error(t("error.server_list_refused", error=e))
         except NETWORK_ERRORS as e:
-            self._error(f"Error al obtener la lista de servidores: {e}")
+            self._error(t("error.server_list_network", error=e))
         return None
 
     async def load_dm_list(self, mode):
@@ -277,17 +281,17 @@ class DiscordWorker:
         if guilds is None:
             return
         self._list_ready(mode, [
-            _list_item(g["id"], g.get("name", "Servidor desconocido"),
+            _list_item(g["id"], g.get("name", t("server.unknown")),
                        [guild_icon(g["id"], g["icon"])] if g.get("icon") else [])
             for g in guilds])
 
     # ------------------------------------------------------------------
     # Conteo previo (para que la barra muestre el porcentaje real)
     # ------------------------------------------------------------------
-    async def _count_items(self, items, count_fn, noun):
+    async def _count_items(self, items, count_fn, uncounted_message):
         """Contar los mensajes del usuario en cada elemento ({id, name}) antes de
-        borrar nada. count_fn: corrutina item -> int|None. noun: palabra para el
-        aviso final."""
+        borrar nada. count_fn: corrutina item -> int|None. uncounted_message:
+        clave del aviso de los que no se pudieron contar."""
         self._target_totals = {}
         self._grand_total = 0
         self._processed = 0
@@ -304,21 +308,23 @@ class DiscordWorker:
                 self._grand_total += found
             self._progress(position, len(items))
             if len(items) > 1:
-                self._log(f"Contando {position}/{len(items)}: {item['name']} -> "
-                          f"{'?' if found is None else found} mensajes (total {self._grand_total})")
-        self._log(f"📊 Total de mensajes a borrar: {self._grand_total}"
-                  + (f" (+ {unknown} {noun} no se pudieron contar)" if unknown else ""))
+                self._log(t("log.counting", position=position, total=len(items), name=item["name"],
+                            found="?" if found is None else found, running_total=self._grand_total))
+        summary = t("log.total_to_delete", total=self._grand_total)
+        if unknown:
+            summary += " " + t(uncounted_message, count=unknown)
+        self._log(summary)
         self._progress(0, max(self._grand_total, 1))
 
     async def _count_dms(self, api, channels, user_id):
         async def count(channel):
             return await _search_total(api.search_channel(channel["id"], user_id))
-        await self._count_items(channels, count, "chats")
+        await self._count_items(channels, count, "log.uncounted_dms")
 
     async def _count_guilds(self, api, guilds, user_id):
         async def count(guild):
             return await _search_total(api.search_guild(guild["id"], user_id))
-        await self._count_items(guilds, count, "servidores")
+        await self._count_items(guilds, count, "log.uncounted_servers")
 
     def _emit_progress(self):
         if self._grand_total:
@@ -339,14 +345,14 @@ class DiscordWorker:
         max_id = None
         seen = set()
 
-        self._log(f"{prefix}Buscando tus mensajes...")
+        self._log(prefix + t("log.searching"))
         while not self._stop_requested:
             result = await search_fn(max_id)
             if result is None:
                 break
             messages = [m for m in result[1] if m["id"] not in seen]
             if not messages:
-                self._log(f"{prefix}No quedan más mensajes. Borrados {tally.deleted}.")
+                self._log(prefix + t("log.no_more", count=tally.deleted))
                 break
             seen.update(m["id"] for m in messages)
             # Siguiente página: todo lo anterior al mensaje más antiguo de esta página
@@ -384,8 +390,8 @@ class DiscordWorker:
             if was_deleted:
                 tally.deleted += 1
                 self.total_deleted += 1
-                preview = (message.get("content") or "[adjunto/embed]")[:MESSAGE_PREVIEW_CHARS]
-                self._log(f"{prefix}✓ #{self.total_deleted} borrado: {preview}")
+                preview = (message.get("content") or t("log.attachment"))[:MESSAGE_PREVIEW_CHARS]
+                self._log(prefix + t("log.deleted", number=self.total_deleted, preview=preview))
             self._mark_processed(tally, 1)
             pause = max(rate_limit_wait, self._pace.pause())
             if pause > 0:
@@ -421,18 +427,18 @@ class DiscordWorker:
         # Saltar los chats donde la búsqueda dice que no hay nada (los no contados sí se procesan)
         channels = [c for c in channels if self._target_totals.get(c["id"], 1) > 0]
         self.total_targets = len(channels)
-        self._log(f"Borrando en {self.total_targets} DMs, {self._pace.parallel_dms} a la vez...")
+        self._log(t("log.deleting_dms", count=self.total_targets, parallel=self._pace.parallel_dms))
 
         async def clean(channel):
             if self._stop_requested:
                 return
             name = channel["name"]
-            self._log(f"→ Empezando DM con {name}")
+            self._log(t("log.dm_started", name=name))
             count = await self._clean_channel(api, channel["id"], user_id, label=name)
             self.completed_targets += 1
             if count > 0:
-                self._log(f"✓ {count} mensajes borrados con {name} "
-                          f"({self.completed_targets}/{self.total_targets} DMs terminados)")
+                self._log(t("log.dm_done", count=count, name=name,
+                            done=self.completed_targets, total=self.total_targets))
 
         await _gather_limited([clean(c) for c in channels], self._pace.parallel_dms)
 
@@ -446,11 +452,12 @@ class DiscordWorker:
         for position, guild in enumerate(guilds, 1):
             if self._stop_requested:
                 break
-            self._log(f"→ Servidor {position}/{self.total_targets}: {guild['name']}")
+            self._log(t("log.server_started", position=position, total=self.total_targets,
+                        name=guild["name"]))
             count = await self._clean_guild(api, guild["id"], user_id, label=guild["name"])
             self.completed_targets += 1
             if count:
-                self._log(f"✓ {count} mensajes borrados en {guild['name']}")
+                self._log(t("log.server_done", count=count, name=guild["name"]))
 
     async def _run_deletion(self, load_targets, delete_in, failure, summary=None, max_connections=None):
         """Lo común a todos los borrados: abrir la sesión, poner a cero los
@@ -470,7 +477,7 @@ class DiscordWorker:
                     return
                 user_id = await self._user_id_for(api)
                 if not user_id:
-                    self._error("No se pudo obtener la información del usuario")
+                    self._error(t("error.user_info"))
                     return
                 await delete_in(api, targets, user_id)
                 self._log((summary or self._summary)())
@@ -479,18 +486,12 @@ class DiscordWorker:
                 self._error(f"{failure}: {e}")
 
     def _summary(self):
-        if not self._stop_requested:
-            return f"🎉 ¡Listo! ✓ Total de mensajes borrados: {self.total_deleted}"
-        return f"¡Proceso detenido! Total: {self.total_deleted} mensajes borrados."
+        key = "log.stopped" if self._stop_requested else "log.done"
+        return t(key, count=self.total_deleted)
 
     def _all_dms_summary(self):
-        if not self._stop_requested:
-            return (f"🎉 ¡Todos los DMs limpios!\n"
-                    f"✓ DMs procesados: {self.completed_targets}/{self.total_targets}\n"
-                    f"✓ Total de mensajes borrados: {self.total_deleted}")
-        return (f"¡Proceso detenido!\n"
-                f"{self.completed_targets}/{self.total_targets} DMs limpiados.\n"
-                f"Total: {self.total_deleted} mensajes borrados.")
+        key = "log.all_dms_stopped" if self._stop_requested else "log.all_dms_done"
+        return t(key, done=self.completed_targets, total=self.total_targets, count=self.total_deleted)
 
     def _selected(self, targets, default_name, announcement):
         """Destinos elegidos en la interfaz, como `load_targets` de _run_deletion."""
@@ -508,33 +509,33 @@ class DiscordWorker:
     # ------------------------------------------------------------------
     async def delete_dms(self, channels):
         """channels: lista de {"id","name"}. Borra tus mensajes en cada DM seleccionado."""
-        announcement = f"Contando tus mensajes en {len(channels)} DM(s) seleccionados..."
+        announcement = tn("log.counting_selected_dms", len(channels))
         await self._run_deletion(self._selected(channels, "DM", announcement), self._delete_in_dms,
-                                 DM_FAILURE, max_connections=self._dm_connections())
+                                 t("error.dms_failed"), max_connections=self._dm_connections())
 
     async def delete_all_dms(self):
         async def all_dms(api):
             channels = await self._fetch_dm_channels(api)
             if channels is None:
                 return None
-            self._log(f"Encontrados {len(channels)} DMs. Contando primero tus mensajes...")
+            self._log(t("log.found_dms", count=len(channels)))
             return [{"id": c["id"], "name": _dm_name(c)} for c in channels]
 
-        await self._run_deletion(all_dms, self._delete_in_dms, DM_FAILURE,
+        await self._run_deletion(all_dms, self._delete_in_dms, t("error.dms_failed"),
                                  summary=self._all_dms_summary, max_connections=self._dm_connections())
 
     async def delete_guilds(self, guilds):
         """guilds: lista de {"id", "name"}. Borra los mensajes del usuario en cada uno."""
-        announcement = f"Contando tus mensajes en {len(guilds)} servidor(es)..."
-        await self._run_deletion(self._selected(guilds, "Servidor desconocido", announcement),
-                                 self._delete_in_guilds, GUILD_FAILURE)
+        announcement = tn("log.counting_servers", len(guilds))
+        await self._run_deletion(self._selected(guilds, t("server.unknown"), announcement),
+                                 self._delete_in_guilds, t("error.servers_failed"))
 
     async def delete_all_guilds(self):
         async def all_guilds(api):
             guilds = await self._fetch_guilds(api)
             if guilds is None:
                 return None
-            self._log(f"Contando tus mensajes en {len(guilds)} servidor(es)...")
-            return [{"id": g["id"], "name": g.get("name", "Servidor desconocido")} for g in guilds]
+            self._log(tn("log.counting_servers", len(guilds)))
+            return [{"id": g["id"], "name": g.get("name", t("server.unknown"))} for g in guilds]
 
-        await self._run_deletion(all_guilds, self._delete_in_guilds, GUILD_FAILURE)
+        await self._run_deletion(all_guilds, self._delete_in_guilds, t("error.servers_failed"))

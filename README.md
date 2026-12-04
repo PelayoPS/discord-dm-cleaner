@@ -52,9 +52,8 @@ pip install -r requirements.txt
 python main.pyw
 ```
 
-With Discord open on your computer, click **Tokens activos** (*active
-tokens*), double-click your account, pick a DM or server and click
-**Borrar** (*delete*).
+With Discord open on your computer, click **Active tokens**, double-click
+your account, pick a DM or server and click **Delete**.
 
 ---
 
@@ -65,8 +64,8 @@ tokens*), double-click your account, pick a DM or server and click
   and thread.
 - 📊 **Real percentage**: before deleting, it counts your messages with
   Discord's search, so the progress bar shows real progress.
-- 🐢 **You choose the pace**: from "Máximo" (*maximum*), with no pauses, to
-  "Muy prudente" (*very careful*), with several seconds between deletions.
+- 🐢 **You choose the pace**: from "Maximum", with no pauses, to "Very
+  careful", with several seconds between deletions.
   See [Deletion pace](#deletion-pace).
 - 🛑 **Stop whenever you want**: stops safely after the current message.
 - 📝 **Live log**: every deleted message, rate-limit warnings and errors.
@@ -78,8 +77,10 @@ tokens*), double-click your account, pick a DM or server and click
   See [Skins](#skins).
 - 🔎 **Zoom from 80 % to 200 %**: scales the content without resizing the
   window.
-- 💾 **Remembers your preferences**: the skin, the zoom and the pace, never
-  the token.
+- 🌐 **English or Spanish**: switch with the flag selector in the title bar.
+  The first time, it follows the Windows display language.
+- 💾 **Remembers your preferences**: the language, the skin, the zoom and the
+  pace, never the token.
 
 ---
 
@@ -223,27 +224,26 @@ python main.pyw
 
 ### Logging in
 
-- **Tokens activos** (*active tokens*): lists the accounts logged in to your
+- **Active tokens**: lists the accounts logged in to your
   installed Discord, with their name and avatar. **Double-click** one to log
   in. The reload button searches again.
-- Or paste your token in the field and click **Entrar** (*log in*), or
-  press `Enter`.
+- Or paste your token in the field and click **Log in**, or press `Enter`.
 
 ### Main window
 
 | Button | What it does |
 | --- | --- |
-| **Servidores / DMs** (*servers / DMs*) | Switches between DMs and servers |
-| **Borrar** (*delete*) | Deletes your messages in the selection |
-| **Borrar todo** (*delete all*) | Deletes in **all** DMs or servers; asks |
-| **Recargar** (*reload*) | Reloads the list |
-| **Detener** (*stop*) | Stops safely after the current message |
+| **Servers / DMs** | Switches between DMs and servers |
+| **Delete** | Deletes your messages in the selection |
+| **Delete all** | Deletes in **all** DMs or servers; asks |
+| **Reload** | Reloads the list |
+| **Stop** | Stops safely after the current message |
 
-Below the buttons, the **Ritmo de borrado** (*deletion pace*) dropdown
+Below the buttons, the **Deletion pace** dropdown
 decides how long to wait between deletions (see
 [Deletion pace](#deletion-pace)).
 
-The **Registro** (*log*) shows every step and the **progress bar** shows the
+The **Log** shows every step and the **progress bar** shows the
 real progress.
 
 ### Selecting in the list
@@ -254,7 +254,7 @@ real progress.
 | Add or remove one | `Ctrl` + click |
 | Pick a range | `Shift` + click |
 | Pick all visible | `Ctrl` + `A` with the list focused |
-| Filter | Type in **Buscar...** (*search*) |
+| Filter | Type in **Search...** |
 
 ### The window
 
@@ -293,8 +293,6 @@ The window has no Windows frame: **drag the title bar** to move it,
 Pick the skin from the dropdown in the main window's **title bar**. The
 change is instant and remembered for the next launch, in the login window
 too.
-
-The dropdown shows the names in Spanish: *noche* is night and *día* is day.
 
 | Skin | Family | In one sentence |
 | --- | --- | --- |
@@ -398,10 +396,16 @@ Skins are plain CSS in `ui/skins/`; Python only needs to register them.
    <link rel="stylesheet" href="skins/my-skin.css">
    ```
 
-1. **Register it** in `SKINS` inside `settings.py`:
+1. **Register it** in `SKINS` inside `settings.py`, with its family:
 
    ```python
-   "my-skin": ("My skin", "family"),
+   "my-skin": "family",
+   ```
+
+1. **Name it** in each language in `MESSAGES` inside `i18n.py`:
+
+   ```python
+   "skin.my-skin": "My skin",
    ```
 
 The **family** groups skins that share a structure: the skin sets the
@@ -437,34 +441,33 @@ columns stack and a vertical scrollbar appears.
 
 ## Deletion pace
 
-Pick how much risk you want to take in the **Ritmo de borrado** (*deletion
-pace*) dropdown, below the delete buttons. The chosen pace is explained
+Pick how much risk you want to take in the **Deletion pace** dropdown, below the delete buttons. The chosen pace is explained
 underneath and remembered for next time. It can't be changed while
 deleting.
 
 | Pace | Pause between deletions | DMs at once | Channels at once (server) |
 | --- | --- | --- | --- |
-| Máximo (*maximum*) | None | 3 | All |
+| Maximum | None | 3 | All |
 | Normal (default) | 0.5–1 s | 2 | 2 |
-| Prudente (*careful*) | 1.5–3 s | 1 | 1 |
-| Muy prudente (*very careful*) | 4–8 s | 1 | 1 |
+| Careful | 1.5–3 s | 1 | 1 |
+| Very careful | 4–8 s | 1 | 1 |
 
 - The pause is **random** within the range, so deletions don't happen at
   exact intervals.
 - If Discord asks to wait longer than the pause, it waits as long as
   Discord asks.
 - Servers always go **one at a time**, whatever the pace.
-- "Máximo" is how v2.0.0 behaved.
+- "Maximum" is how v2.0.0 behaved.
 
 > Discord doesn't publish at what pace it flags an account: these values are
 > an **estimate** and no pace is safe (see the
 > [legal notice](#legal-notice)). The faster you go, the more **rate-limit**
-> warnings you'll see and the higher the risk. If you see many "límite"
-> (*limit*) messages in a row, **pick a slower pace**.
+> warnings you'll see and the higher the risk. If you see many "limit"
+> messages in a row, **pick a slower pace**.
 
 The paces live in `PACES` inside `settings.py`; each one is a `Pace` from
 `worker.py` with the minimum and maximum pause and the DMs and channels at
-once.
+once. Their names are in `i18n.py` (`"pace.<slug>"`).
 
 ---
 
@@ -497,7 +500,7 @@ ui/ (HTML, CSS, JS)
 bridge.py ─────────────────────────────── event queue
    │                                           ▲
    ├─► tokens.py    (DPAPI + AES-GCM, local)   │  emit(kind, ...)
-   ├─► settings.py  (skin, zoom and pace)      │
+   ├─► settings.py  (language, skin, zoom...)  │
    └─► worker.py ──────────────────────────────┘
           │
           ▼
@@ -511,8 +514,10 @@ bridge.py ───────────────────────�
 | `worker.py` | Background tasks: listing, counting, deleting and progress |
 | `discord_api.py` | Discord requests, retries and rate limits; network only |
 | `tokens.py` | Finds and decrypts tokens; sole user of Windows libraries |
-| `settings.py` | Skins, paces and preferences (skin, zoom and pace) |
-| `ui/app.js` | Interface: login, list, selection, zoom and dialogs |
+| `settings.py` | Skins, paces and preferences (language, skin, zoom and pace) |
+| `i18n.py` | Python's texts (log, errors, skin and pace names) in each language |
+| `ui/app.js` | Interface: login, list, selection, zoom, language and dialogs |
+| `ui/i18n.js` | The interface's texts in each language |
 | `ui/app.css` | Layout and components; default design tokens |
 | `ui/skins/` | One CSS file per skin or family |
 
@@ -540,6 +545,7 @@ discord-dm-cleaner/
 ├── discord_api.py        Discord API client
 ├── tokens.py             Token detection and decryption
 ├── settings.py           Skins and preferences
+├── i18n.py               Python's texts in Spanish and English
 ├── requirements.txt      App dependencies
 ├── requirements-dev.txt  Plus PyInstaller and Ruff
 ├── pyproject.toml        Ruff configuration
@@ -551,6 +557,7 @@ discord-dm-cleaner/
 │   └── test_borrado.py   Deletion loop tests
 ├── ui/
 │   ├── index.html
+│   ├── i18n.js           Interface texts in Spanish and English
 │   ├── app.js
 │   ├── app.css
 │   └── skins/            aero, aero-night, aero-day, frutiger-night,
@@ -629,8 +636,7 @@ compact CSS blocks without mandatory blank lines.
 
 ### The token isn't found
 
-If you see "No se encontró ningún token activo en el equipo" (*no active
-token was found on this computer*):
+If you see "No active token was found on this computer":
 
 - Make sure the **Discord desktop app** is installed and **logged in**.
 - Close and reopen Discord, then try again.
@@ -683,8 +689,7 @@ If you see `ModuleNotFoundError: No module named 'Crypto'`:
 
 ### Discord is indexing the chat
 
-If you see "Discord está indexando este servidor/chat..." (*Discord is
-indexing this server/chat*):
+If you see "Discord is indexing this server/chat...":
 
 - Discord hasn't indexed that chat's messages yet. The app **waits and
   retries on its own**; just give it time (it happens more in new or very

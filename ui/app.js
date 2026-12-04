@@ -3,17 +3,12 @@
 // Interfaz de Discord Evil. Toda la lógica de red vive en Python (bridge.py);
 // aquí solo se pinta y se llama a `api.<método>()`, que devuelve una Promise.
 // Lo que pasa en segundo plano (registro, progreso...) se recoge con pollEvents.
+// Los textos salen de i18n.js (`i18n.t`); los de cada modo, de "dms.*" y "servers.*".
 
 const $ = (id) => document.getElementById(id);
+const t = (key, params) => i18n.t(key, params);
 let api = null;   // window.pywebview.api, disponible tras "pywebviewready"
 
-const MODES = {
-  dms: { title: "Lista de DMs", other: "Servidores", plural: "DMs",
-         deleteAllTip: "Borrar tus mensajes en todos los DMs", everywhere: "todos los DMs" },
-  servers: { title: "Lista de servidores", other: "DMs", plural: "servidores",
-             deleteAllTip: "Borrar tus mensajes en todos los servidores",
-             everywhere: "TODOS los servidores en los que estás" },
-};
 const MAX_LOG_LINES = 500;          // miles de líneas ralentizan la interfaz
 const POLL_INTERVAL_MS = 120;
 const LOADED_LABEL_MS = 2000;
@@ -60,6 +55,17 @@ function noticeItem(text) {
   return el("li", "item notice", text);
 }
 
+/** Rellenar un <select> con `options` ({value, label}) sin perder el valor elegido. */
+function fillSelect(select, options) {
+  const chosen = select.value;
+  select.replaceChildren(...options.map(({ value, label }) => {
+    const option = el("option", "", label);
+    option.value = value;
+    return option;
+  }));
+  if (chosen) select.value = chosen;
+}
+
 // ---------------------------------------------------------------------------
 // Diálogo con el estilo de la app
 // ---------------------------------------------------------------------------
@@ -89,15 +95,15 @@ const dialog = {
   },
 
   async confirm(message) {
-    const answer = await this.open("Confirmación", message, [
-      { label: "Sí", value: true, primary: true },
-      { label: "No", value: false },
+    const answer = await this.open(t("dialog.confirm"), message, [
+      { label: t("dialog.yes"), value: true, primary: true },
+      { label: t("dialog.no"), value: false },
     ]);
     return answer === true;   // cerrar con la X o Escape equivale a "No"
   },
 
   info(title, message) {
-    return this.open(title, message, [{ label: "OK", value: true, primary: true }]);
+    return this.open(title, message, [{ label: t("dialog.ok"), value: true, primary: true }]);
   },
 };
 
@@ -105,6 +111,8 @@ const dialog = {
 // Ventana sin marco: barra de título, maximizar y redimensionar por los bordes
 // ---------------------------------------------------------------------------
 const windowChrome = {
+  maximized: false,
+
   init() {
     $("minimize-btn").addEventListener("click", () => api.minimize());
     $("close-btn").addEventListener("click", () => api.close());
@@ -112,7 +120,7 @@ const windowChrome = {
     // Solo el doble clic en la barra en sí: dos clics rápidos en la lupa o en
     // un botón de título no deben maximizar la ventana.
     $("titlebar").addEventListener("dblclick", (e) => {
-      const onControl = e.target.closest("button, select");
+      const onControl = e.target.closest("button, select, label");
       if (document.body.dataset.view === "main" && !onControl) this.toggleMaximize();
     });
     for (const handle of document.querySelectorAll(".resize")) {
@@ -126,12 +134,17 @@ const windowChrome = {
 
   /** Maximizada no se redimensiona por los bordes (body.maximized los oculta). */
   showMaximized(maximized) {
+    this.maximized = maximized;
     const button = $("maximize-btn");
-    const label = maximized ? "Restaurar" : "Maximizar";
+    const label = t(maximized ? "window.restore" : "window.maximize");
     document.body.classList.toggle("maximized", maximized);
     button.querySelector("use").setAttribute("href", maximized ? "#i-restore" : "#i-maximize");
     button.setAttribute("aria-label", label);
     button.title = label;
+  },
+
+  relabel() {
+    this.showMaximized(this.maximized);
   },
 
   /** Arrastrar un borde: se calcula el tamaño nuevo y Python mantiene fijo el lado opuesto. */
@@ -181,18 +194,20 @@ const windowChrome = {
 // Skins
 // ---------------------------------------------------------------------------
 const skins = {
+  families: {},
+
   init(active, available) {
     const select = $("skin-select");
-    this.families = {};
-    for (const { slug, name, family } of available) {
-      const option = el("option", "", name);
-      option.value = slug;
-      select.append(option);
-      this.families[slug] = family;
-    }
+    this.relabel(available);
     select.value = active;
     this.apply(active);
     select.addEventListener("change", async () => this.apply(await api.set_skin(select.value)));
+  },
+
+  /** `available`: [{slug, name, family}] con los nombres en el idioma actual. */
+  relabel(available) {
+    this.families = Object.fromEntries(available.map(({ slug, family }) => [slug, family]));
+    fillSelect($("skin-select"), available.map(({ slug, name }) => ({ value: slug, label: name })));
   },
 
   /** El skin decide la paleta; la familia, la estructura (ver ui/skins/). */
@@ -206,17 +221,20 @@ const skins = {
 // Ritmo de borrado: cuánto se espera entre borrados (ver PACES en settings.py)
 // ---------------------------------------------------------------------------
 const pace = {
+  descriptions: {},
+
   init(active, available) {
     const select = $("pace-select");
-    this.descriptions = {};
-    for (const { slug, name, description } of available) {
-      const option = el("option", "", name);
-      option.value = slug;
-      select.append(option);
-      this.descriptions[slug] = description;
-    }
+    this.relabel(available);
     this.show(active);
     select.addEventListener("change", async () => this.show(await api.set_pace(select.value)));
+  },
+
+  /** `available`: [{slug, name, description}] con los textos en el idioma actual. */
+  relabel(available) {
+    this.descriptions = Object.fromEntries(available.map(({ slug, description }) => [slug, description]));
+    fillSelect($("pace-select"), available.map(({ slug, name }) => ({ value: slug, label: name })));
+    this.show($("pace-select").value);
   },
 
   show(slug) {
@@ -281,11 +299,49 @@ const zoom = {
   apply(level) {
     this.level = level;
     document.documentElement.style.setProperty("--zoom", level);
-    const percent = `${Math.round(level * 100)} %`;
+    const percent = i18n.percent(level);
     $("zoom-reset-btn").textContent = percent;
-    $("zoom-reset-btn").setAttribute("aria-label", `Zoom ${percent}. Restablecer al 100 %`);
+    $("zoom-reset-btn").setAttribute("aria-label", t("zoom.level", { percent, base: i18n.percent(1) }));
     $("zoom-out-btn").disabled = level <= this.levels[0];
     $("zoom-in-btn").disabled = level >= this.levels.at(-1);
+  },
+
+  relabel() {
+    this.apply(this.level);
+  },
+};
+
+// ---------------------------------------------------------------------------
+// Idioma: la interfaz se traduce con i18n.js; Python traduce sus propios
+// mensajes (ver i18n.py) y devuelve ya traducidos los nombres de skins y ritmos.
+// ---------------------------------------------------------------------------
+const language = {
+  init(active, available) {
+    const select = $("language-select");
+    fillSelect(select, available.map(({ code, name }) => ({ value: code, label: name })));
+    this.show(active);
+    select.addEventListener("change", () => this.change(select.value));
+  },
+
+  async change(code) {
+    const localized = await api.set_language(code);
+    skins.relabel(localized.skins);
+    pace.relabel(localized.paces);
+    this.show(localized.language);
+  },
+
+  /** Poner la interfaz entera en el idioma `code`. Lo que ya está en el
+      registro se queda como se escribió. */
+  show(code) {
+    i18n.language = code;
+    document.documentElement.lang = code;
+    $("language-select").value = code;
+    $("language-flag").querySelector("use").setAttribute("href", `#flag-${code}`);
+    i18n.translatePage();
+    windowChrome.relabel();
+    zoom.relabel();
+    login.relabel();
+    mainView.relabel();
   },
 };
 
@@ -294,7 +350,7 @@ const zoom = {
 // vienen de bridge.py y NO dependen del zoom: el zoom nunca redimensiona.
 // ---------------------------------------------------------------------------
 const windowSize = {
-  loginWidth: 374,
+  loginWidth: 400,
   mainMin: { width: 1000, height: 700 },
 
   init(loginWidth, [mainWidth, mainHeight]) {
@@ -349,7 +405,7 @@ const windowSize = {
 // Login
 // ---------------------------------------------------------------------------
 const login = {
-  loaded: false,
+  accounts: null,     // cuentas detectadas; null hasta la primera búsqueda que funcione
   loading: false,
 
   init() {
@@ -369,14 +425,13 @@ const login = {
     $("reload-accounts-btn").hidden = !open;
     $("accounts-btn").setAttribute("aria-pressed", String(open));
     windowSize.fitLogin();
-    if (open && !this.loaded) this.loadAccounts();
+    if (open && !this.accounts) this.loadAccounts();
   },
 
   async loadAccounts() {
     if (this.loading) return;
     this.loading = true;
-    const list = $("account-list");
-    list.replaceChildren(noticeItem("Cargando tokens..."));
+    this.showLoadingNotice();
     $("reload-accounts-btn").disabled = true;
     windowSize.fitLogin();
     try {
@@ -384,8 +439,8 @@ const login = {
       if (result.error) {
         $("account-list").replaceChildren(noticeItem(result.error));
       } else {
-        this.renderAccounts(result.accounts);
-        this.loaded = true;
+        this.accounts = result.accounts;
+        this.renderAccounts();
       }
     } finally {
       this.loading = false;
@@ -394,15 +449,19 @@ const login = {
     }
   },
 
-  renderAccounts(accounts) {
+  showLoadingNotice() {
+    $("account-list").replaceChildren(noticeItem(t("login.loadingAccounts")));
+  },
+
+  renderAccounts() {
     const list = $("account-list");
-    if (!accounts.length) {
-      list.replaceChildren(noticeItem("No se encontró ningún token activo en el equipo."));
+    if (!this.accounts.length) {
+      list.replaceChildren(noticeItem(t("login.noAccounts")));
       return;
     }
-    list.replaceChildren(...accounts.map((account) => {
+    list.replaceChildren(...this.accounts.map((account) => {
       const item = el("li", "item");
-      item.title = "Doble clic para entrar";
+      item.title = t("login.doubleClick");
       item.append(avatarElement([account.avatar], account.username, true),
                   el("span", "", account.username));
       item.addEventListener("dblclick", () => this.submit(account.token));
@@ -410,10 +469,21 @@ const login = {
     }));
   },
 
+  /** Volver a pintar la lista en el idioma nuevo. Un error de la búsqueda se
+      queda como lo escribió Python. El alto del login sigue al texto nuevo. */
+  relabel() {
+    if (this.loading) {
+      this.showLoadingNotice();
+    } else if (this.accounts) {
+      this.renderAccounts();
+    }
+    windowSize.fitLogin();
+  },
+
   async submit(token) {
     const error = await api.login(token);
     if (error) {
-      dialog.info("Error", error);
+      dialog.info(t("dialog.error"), error);
       return;
     }
     // Primero cambiar de vista y luego agrandar la ventana, para que nada
@@ -593,16 +663,24 @@ const mainView = {
     this.loadList();
   },
 
+  /** Texto del modo actual ("dms.*" o "servers.*" en i18n.js). */
+  modeText(key, params) {
+    return t(`${this.mode}.${key}`, params);
+  },
+
   applyMode() {
-    const mode = MODES[this.mode];
-    $("list-title").textContent = mode.title;
-    $("mode-btn").textContent = mode.other;
-    $("delete-all-btn").title = mode.deleteAllTip;
+    $("list-title").textContent = this.modeText("title");
+    $("mode-btn").textContent = this.modeText("switch");
+    $("delete-all-btn").title = this.modeText("deleteAllTip");
+  },
+
+  relabel() {
+    this.applyMode();
   },
 
   toggleMode() {
     if (this.busy) {
-      logView.append("Espera a que termine el proceso actual (o pulsa Detener).");
+      logView.append(t("main.busy"));
       return;
     }
     this.mode = this.mode === "dms" ? "servers" : "dms";
@@ -635,7 +713,7 @@ const mainView = {
   async deleteSelected() {
     const selected = channelList.selection();
     if (!selected.length) {
-      dialog.info("Aviso", "¡Selecciona al menos un DM o servidor!");
+      dialog.info(t("dialog.notice"), t("main.selectSomething"));
       return;
     }
     if (!(await dialog.confirm(this.deleteQuestion(selected)))) return;
@@ -643,18 +721,12 @@ const mainView = {
   },
 
   deleteQuestion(selected) {
-    if (selected.length > 1) {
-      return `Se borrarán todos tus mensajes en los ${selected.length} ${MODES[this.mode].plural} seleccionados. ¿Seguro?`;
-    }
-    const { name } = selected[0];
-    return this.mode === "servers"
-      ? `Se borrarán todos tus mensajes en el servidor ${name} (todos los canales e hilos). ¿Seguro?`
-      : `Se borrarán todos tus mensajes con ${name}. ¿Seguro?`;
+    if (selected.length > 1) return this.modeText("confirmDeleteMany", { count: selected.length });
+    return this.modeText("confirmDeleteOne", { name: selected[0].name });
   },
 
   async deleteAll() {
-    const question = `Se borrarán todos tus mensajes en ${MODES[this.mode].everywhere}. ¿Seguro?`;
-    if (!(await dialog.confirm(question))) return;
+    if (!(await dialog.confirm(this.modeText("confirmDeleteAll")))) return;
     this.startDeletion(() => api.delete_all(this.mode));
   },
 
@@ -662,17 +734,17 @@ const mainView = {
     logView.clear();
     progress.show();
     this.setBusy(true);
-    logView.append("Espera, iniciando el proceso...");
+    logView.append(t("main.starting"));
     if (!(await launch())) this.setBusy(false);   // ya había otra tarea en marcha
   },
 
   showLoading(mode) {
     clearTimeout(this.loadedTimer);
-    $("loading-label").textContent = `Cargando ${MODES[mode].plural}...`;
+    $("loading-label").textContent = t(`${mode}.loading`);
   },
 
   showLoaded(mode) {
-    $("loading-label").textContent = `¡${MODES[mode].plural} cargados!`;
+    $("loading-label").textContent = t(`${mode}.loaded`);
     this.loadedTimer = setTimeout(() => { $("loading-label").textContent = ""; }, LOADED_LABEL_MS);
   },
 
@@ -684,7 +756,7 @@ const mainView = {
 
   showError(message) {
     $("loading-label").textContent = "";
-    dialog.info("Error", message);
+    dialog.info(t("dialog.error"), message);
   },
 };
 
@@ -719,6 +791,7 @@ async function pollEvents() {
 window.addEventListener("pywebviewready", async () => {
   api = window.pywebview.api;
   const prefs = await api.get_preferences();
+  language.init(prefs.language, prefs.languages);
   skins.init(prefs.skin, prefs.skins);
   windowSize.init(prefs.login_width, prefs.main_min_size);
   zoom.init(prefs.zoom, prefs.zoom_levels);
@@ -729,3 +802,5 @@ window.addEventListener("pywebviewready", async () => {
   mainView.init();
   pollEvents();
 });
+
+i18n.translatePage();   // idioma provisional mientras arranca el puente con Python

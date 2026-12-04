@@ -79,7 +79,7 @@
       & .logo { stroke: #000; width: 18px; height: 18px; }
     }
     & .caption-btn:not(.close):hover { color: #000; background: var(--vd-cyan); }
-    & .skin-select {
+    & .titlebar-select {
       border-width: 2px;
       & option { background: #111; }
     }

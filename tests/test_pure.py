@@ -7,6 +7,7 @@ Ejecutar desde la raíz del proyecto:
 
 import base64
 import os
+import string
 import sys
 import unittest
 
@@ -14,6 +15,7 @@ from Crypto.Cipher import AES
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+import i18n
 import settings
 import tokens
 from discord_api import DiscordApi, default_avatar_url
@@ -129,7 +131,7 @@ class TestPaces(unittest.TestCase):
         self.assertEqual(settings.pace("max"), Pace())
 
     def test_ritmos_de_mas_rapido_a_mas_lento(self):
-        pauses = [pace.max_pause for _name, pace in settings.PACES.values()]
+        pauses = [pace.max_pause for pace in settings.PACES.values()]
         self.assertEqual(pauses, sorted(pauses))
 
     def test_descripcion_con_pausa(self):
@@ -145,6 +147,56 @@ class TestPaces(unittest.TestCase):
     def test_pausa_dentro_del_rango(self):
         pace = Pace(min_pause=4, max_pause=8)
         self.assertTrue(all(4 <= pace.pause() <= 8 for _ in range(100)))
+
+
+class TestI18n(unittest.TestCase):
+    def tearDown(self):
+        i18n.set_language(i18n.DEFAULT_LANGUAGE)
+
+    def test_los_idiomas_tienen_las_mismas_claves(self):
+        spanish = i18n.MESSAGES[i18n.DEFAULT_LANGUAGE]
+        for language in i18n.LANGUAGES:
+            self.assertEqual(i18n.MESSAGES[language].keys(), spanish.keys(), language)
+
+    def test_las_traducciones_usan_los_mismos_marcadores(self):
+        spanish = i18n.MESSAGES[i18n.DEFAULT_LANGUAGE]
+        for language in i18n.LANGUAGES:
+            for key, text in i18n.MESSAGES[language].items():
+                self.assertEqual(_placeholders(text), _placeholders(spanish[key]), f"{language}: {key}")
+
+    def test_todos_los_skins_y_ritmos_tienen_nombre(self):
+        for language in i18n.LANGUAGES:
+            messages = i18n.MESSAGES[language]
+            for slug in settings.SKINS:
+                self.assertIn(f"skin.{slug}", messages)
+            for slug in settings.PACES:
+                self.assertIn(f"pace.{slug}", messages)
+
+    def test_plural(self):
+        self.assertEqual(i18n.tn("pace.channels", 1), "1 canal")
+        self.assertEqual(i18n.tn("pace.channels", 2), "2 canales")
+
+    def test_idioma_desconocido_es_el_por_defecto(self):
+        i18n.set_language("klingon")
+        self.assertEqual(i18n.current_language(), i18n.DEFAULT_LANGUAGE)
+
+    def test_descripcion_del_ritmo_en_ingles(self):
+        i18n.set_language("en")
+        pace = Pace(min_pause=1.5, max_pause=3, parallel_dms=1, parallel_channels=None)
+        self.assertEqual(settings.describe_pace(pace), "1.5 to 3 s pause between deletions. 1 DM at a time; "
+                                                       "in servers, all channels at a time.")
+
+    def test_nombres_de_dm_en_ingles(self):
+        i18n.set_language("en")
+        channel = {"type": 3, "recipients": [{"username": u} for u in ("a", "b", "c", "d")]}
+        self.assertEqual(_dm_name(channel), "Group: a, b, c +1 more")
+
+    def test_idioma_del_sistema_es_uno_de_la_app(self):
+        self.assertIn(i18n.system_language(), i18n.LANGUAGES)
+
+
+def _placeholders(text):
+    return sorted(field for _literal, field, _spec, _conv in string.Formatter().parse(text) if field)
 
 
 class TestDecryptToken(unittest.TestCase):

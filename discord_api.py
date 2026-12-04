@@ -17,6 +17,8 @@ from typing import NamedTuple
 
 import aiohttp
 
+from i18n import t
+
 # Tiempo máximo de cualquier petición: sin esto una conexión colgada bloquea el hilo para siempre
 HTTP_TIMEOUT = aiohttp.ClientTimeout(total=30)
 
@@ -65,19 +67,23 @@ def guild_icon(guild_id, icon_hash):
 # ----------------------------------------------------------------------
 @dataclass(frozen=True)
 class RetryPolicy:
-    """Cómo reintentar un tipo de petición."""
-    attempts: int            # intentos antes de darla por perdida
-    wait_statuses: tuple     # estados en los que Discord pide esperar y reintentar
-    default_wait: float      # espera si Discord no dice cuánto
-    place: str | None = None  # sitio para los avisos de indexado (solo búsquedas)
-    action: str = ""         # qué se hacía, para el aviso de error de red
+    """Cómo reintentar un tipo de petición. Los avisos son claves de i18n.py."""
+    attempts: int                 # intentos antes de darla por perdida
+    wait_statuses: tuple          # estados en los que Discord pide esperar y reintentar
+    default_wait: float           # espera si Discord no dice cuánto
+    network_error_message: str    # aviso de un fallo de red
+    indexing_message: str | None = None  # aviso de "Discord está indexando" (solo búsquedas)
+
+    @property
+    def is_search(self):
+        return self.indexing_message is not None
 
 
 # Borrar: solo el 429 pide esperar; cualquier otro estado ya es la respuesta.
-DELETE_RETRY = RetryPolicy(8, (429,), 1.0, action="al borrar")
+DELETE_RETRY = RetryPolicy(8, (429,), 1.0, "api.network_error_delete")
 # Buscar: además, el 202 avisa de que Discord aún está indexando el chat.
-CHANNEL_SEARCH_RETRY = RetryPolicy(10, (202, 429), 2.0, "este chat", "al buscar")
-GUILD_SEARCH_RETRY = RetryPolicy(10, (202, 429), 2.0, "este servidor", "al buscar")
+CHANNEL_SEARCH_RETRY = RetryPolicy(10, (202, 429), 2.0, "api.network_error_search", "api.indexing_chat")
+GUILD_SEARCH_RETRY = RetryPolicy(10, (202, 429), 2.0, "api.network_error_search", "api.indexing_server")
 
 
 class Reply(NamedTuple):
@@ -170,7 +176,6 @@ class DiscordApi:
     async def _handle_rate_limit(self, resp, policy):
         """Esperar lo que pida Discord en un 202 (indexando) o un 429 (límite).
         Si el límite es global, pausa todas las peticiones."""
-        place = policy.place
         try:
             data = await resp.json()
         except (aiohttp.ClientError, ValueError):
@@ -181,11 +186,11 @@ class DiscordApi:
         if resp.status == 429 and data.get("global"):
             self._global_pause_until = asyncio.get_running_loop().time() + retry_after + RATE_LIMIT_MARGIN
         if resp.status == 202:
-            self._log(f"Discord está indexando {place or 'este chat'}, esperando {retry_after:.0f}s...")
-        elif place is not None:
-            self._log(f"Límite de búsqueda: esperando {retry_after:.1f}s...")
+            self._log(t(policy.indexing_message or "api.indexing_chat", seconds=retry_after))
+        elif policy.is_search:
+            self._log(t("api.search_rate_limit", seconds=retry_after))
         else:
-            self._log(f"Límite de Discord: esperando {retry_after:.1f}s")
+            self._log(t("api.rate_limit", seconds=retry_after))
         await self.sleep(retry_after + RATE_LIMIT_MARGIN)
 
     async def _request_with_retry(self, method, url, policy):
@@ -207,7 +212,7 @@ class DiscordApi:
                         continue
                     return Reply(resp.status, resp.headers, await resp.text())
             except (aiohttp.ClientError, asyncio.TimeoutError) as e:
-                self._log(f"Error de red {policy.action}, reintentando: {e}")
+                self._log(t(policy.network_error_message, error=e))
                 await self.sleep(1 + attempt)
         return None
 
@@ -227,8 +232,8 @@ class DiscordApi:
             return True, self._reset_wait(reply.headers)
         if reply.status == 404:
             return True, 0.0
-        self._log(f"No se pudo borrar (HTTP {reply.status}) - {message_id}: "
-                  f"{reply.text[:ERROR_PREVIEW_CHARS]}")
+        self._log(t("api.delete_failed", status=reply.status, message_id=message_id,
+                    body=reply.text[:ERROR_PREVIEW_CHARS]))
         return False, 0.0
 
     @staticmethod
@@ -260,7 +265,7 @@ class DiscordApi:
         if reply is None:
             return None
         if reply.status != 200:
-            self._log(f"No se pudo buscar: HTTP {reply.status}")
+            self._log(t("api.search_failed", status=reply.status))
             return None
         try:
             data = json.loads(reply.text)
@@ -268,7 +273,7 @@ class DiscordApi:
         except ValueError:
             # Una respuesta que no es JSON no se arregla reintentando: se deja
             # este chat o servidor y se sigue con los demás.
-            self._log("No se pudo leer la respuesta de la búsqueda de Discord")
+            self._log(t("api.search_unreadable"))
             return None
 
     @staticmethod

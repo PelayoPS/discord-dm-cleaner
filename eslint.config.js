@@ -1,6 +1,6 @@
-// Configuración de ESLint para la interfaz (ui/app.js).
-// app.js es un script clásico del navegador (no un módulo) que corre en
-// WebView2 dentro de pywebview.
+// Configuración de ESLint para la interfaz (ui/*.js).
+// Son scripts clásicos del navegador (no módulos) que corren en WebView2
+// dentro de pywebview: i18n.js se carga antes que app.js y le deja `i18n`.
 import js from "@eslint/js";
 import globals from "globals";
 
@@ -18,5 +18,9 @@ export default [
       "no-var": "error",
       "prefer-const": "error",
     },
+  },
+  {
+    files: ["ui/app.js"],
+    languageOptions: { globals: { i18n: "readonly" } },
   },
 ];

@@ -73,8 +73,10 @@ tu cuenta, elige un DM o servidor y pulsa **Borrar**.
   colores. Ver [Skins](#skins).
 - 🔎 **Zoom del 80 % al 200 %**: escala el contenido sin cambiar el tamaño de
   la ventana.
-- 💾 **Recuerda tus preferencias**: el skin, el zoom y el ritmo, nunca el
-  token.
+- 🌐 **Español o inglés**: cámbialo con el selector de la bandera en la barra
+  de título. La primera vez sigue el idioma de Windows.
+- 💾 **Recuerda tus preferencias**: el idioma, el skin, el zoom y el ritmo,
+  nunca el token.
 
 ---
 
@@ -392,10 +394,16 @@ Los skins son CSS puro en `ui/skins/`; en Python solo hay que registrarlos.
    <link rel="stylesheet" href="skins/mi-skin.css">
    ```
 
-1. **Regístralo** en `SKINS` dentro de `settings.py`:
+1. **Regístralo** en `SKINS` dentro de `settings.py`, con su familia:
 
    ```python
-   "mi-skin": ("Mi skin", "familia"),
+   "mi-skin": "familia",
+   ```
+
+1. **Ponle nombre** en cada idioma en `MESSAGES` dentro de `i18n.py`:
+
+   ```python
+   "skin.mi-skin": "Mi skin",
    ```
 
 La **familia** agrupa skins que comparten estructura: el skin pone la paleta
@@ -455,6 +463,7 @@ recuerda para la próxima vez. No se puede cambiar mientras se borra.
 
 Los ritmos están en `PACES` dentro de `settings.py`; cada uno es un `Pace`
 de `worker.py` con la pausa mínima y máxima y los DMs y canales a la vez.
+Sus nombres están en `i18n.py` (`"pace.<slug>"`).
 
 ---
 
@@ -487,7 +496,7 @@ ui/ (HTML, CSS, JS)
 bridge.py ─────────────────────────────── cola de eventos
    │                                           ▲
    ├─► tokens.py    (DPAPI + AES-GCM, local)   │  emit(kind, ...)
-   ├─► settings.py  (skin, zoom y ritmo)       │
+   ├─► settings.py  (idioma, skin, zoom...)    │
    └─► worker.py ──────────────────────────────┘
           │
           ▼
@@ -501,8 +510,10 @@ bridge.py ───────────────────────�
 | `worker.py` | Tareas en segundo plano: listar, contar, borrar y progreso |
 | `discord_api.py` | Peticiones a Discord, reintentos y límites; solo red |
 | `tokens.py` | Busca y descifra tokens; único que usa librerías de Windows |
-| `settings.py` | Skins, ritmos y preferencias (skin, zoom y ritmo) |
-| `ui/app.js` | Interfaz: login, lista, selección, zoom y diálogos |
+| `settings.py` | Skins, ritmos y preferencias (idioma, skin, zoom y ritmo) |
+| `i18n.py` | Textos de Python (registro, errores, nombres de skins y ritmos) en cada idioma |
+| `ui/app.js` | Interfaz: login, lista, selección, zoom, idioma y diálogos |
+| `ui/i18n.js` | Textos de la interfaz en cada idioma |
 | `ui/app.css` | Estructura y componentes; tokens de diseño por defecto |
 | `ui/skins/` | Un CSS por skin o familia |
 
@@ -529,6 +540,7 @@ discord-dm-cleaner/
 ├── discord_api.py        Cliente de la API de Discord
 ├── tokens.py             Detección y descifrado de tokens
 ├── settings.py           Skins y preferencias
+├── i18n.py               Textos de Python en español e inglés
 ├── requirements.txt      Dependencias de la app
 ├── requirements-dev.txt  Más PyInstaller y Ruff
 ├── pyproject.toml        Configuración de Ruff
@@ -540,6 +552,7 @@ discord-dm-cleaner/
 │   └── test_borrado.py   Tests del bucle de borrado
 ├── ui/
 │   ├── index.html
+│   ├── i18n.js           Textos de la interfaz en español e inglés
 │   ├── app.js
 │   ├── app.css
 │   └── skins/            aero, aero-night, aero-day, frutiger-night,

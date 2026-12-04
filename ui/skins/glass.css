@@ -66,7 +66,7 @@
       &.danger:hover:not(:disabled) { background: rgb(244 63 94 / .45); }
     }
     & .field { backdrop-filter: blur(10px); box-shadow: inset 0 1px 2px rgb(0 0 0 / .15); }
-    & .skin-select { backdrop-filter: blur(10px); & option { background: #2a1466; } }
+    & .titlebar-select { backdrop-filter: blur(10px); & option { background: #2a1466; } }
     & .section-title { color: #fff; letter-spacing: .02em; }
     & .item[aria-selected="true"] { box-shadow: var(--glass-highlight); backdrop-filter: blur(8px); }
     & .avatar { box-shadow: 0 0 0 1px rgb(255 255 255 / .35); }
